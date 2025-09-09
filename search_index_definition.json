@@ -1,29 +1,38 @@
 {
   "mappings": {
-    "dynamic": true,
+    "dynamic": false,
     "fields": {
-      "FirstName": {
-        "type": "string",
-        "analyzer": "lucene.standard",
-        "searchAnalyzer": "lucene.standard"
-      },
-      "LastName": {
-        "type": "string",
-        "analyzer": "lucene.standard",
-        "searchAnalyzer": "lucene.standard"
-      },
       "Email": {
-        "type": "string",
-        "analyzer": "lucene.keyword"
+        "analyzer": "emailAnalyzer",
+        "searchAnalyzer": "emailAnalyzer",
+        "type": "string"
       },
-      "Phone": {
-        "type": "string",
-        "analyzer": "lucene.keyword"
+      "FirstName": {
+        "type": "string"
       },
       "FormattedPostalAddressDescription": {
-        "type": "string",
-        "analyzer": "lucene.english"
+        "type": "string"
+      },
+      "LastName": {
+        "type": "string"
+      },
+      "NormalisedMobile": {
+        "type": "string"
+      },
+      "NormalisedPhone": {
+        "type": "string"
       }
     }
-  }
+  },
+  "analyzers": [
+    {
+      "charFilters": [],
+      "name": "emailAnalyzer",
+      "tokenFilters": [],
+      "tokenizer": {
+        "maxTokenLength": 200,
+        "type": "uaxUrlEmail"
+      }
+    }
+  ]
 }
