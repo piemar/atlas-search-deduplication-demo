@@ -2,711 +2,865 @@
 
 {% block title %}Search Results - Duplicate Detection System{% endblock %}
 
+{% block page_title %}Duplicate Detection Results{% endblock %}
+
 {% block content %}
-<div class="results-header">
-    <div class="results-title">
-        <h1>Duplicate Detection Results</h1>
-        <a href="{{ url_for('index') }}" class="btn btn-secondary">← New Search</a>
+
+<!-- Page Header -->
+<div class="page-header">
+    <div class="page-header-content">
+        <div class="page-header-main">
+            <h1 class="page-title">Duplicate Detection Results</h1>
+            <p class="page-subtitle">{{ "Known customer profile analysis" if customer_data._id else "Search results for customer inquiry" }}</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="{{ url_for('index') }}" class="btn btn-outlined">
+                <span class="material-icons">arrow_back</span>
+                New Search
+            </a>
+        </div>
     </div>
+</div>
     
-    <div class="search-summary">
-        <h3>🔍 {{ "Known Customer Profile:" if customer_data._id else "Searched Customer Profile:" }}</h3>
-        <div class="search-customer-card">
+<!-- Customer Profile Card -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons" style="margin-right: 8px;">person</span>
+            {{ "Customer Profile" if customer_data._id else "Search Query" }}
+        </h2>
+        <p class="card-subtitle">The customer information used for duplicate detection</p>
+    </div>
+    <div class="card-content">
+        <div class="grid-2">
             {% if customer_data._id %}
-            <div class="search-field">
-                <span class="search-label">Customer ID:</span>
-                <span class="search-value customer-id">{{ customer_data._id }}</span>
+            <div style="grid-column: 1 / -1;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px; background: var(--primary-50); border-radius: 8px;">
+                    <span class="material-icons" style="color: var(--primary-600);">badge</span>
+                    <div>
+                        <strong>Customer ID:</strong>
+                        <span style="font-family: var(--font-family-mono); background: var(--white); padding: 4px 8px; border-radius: 4px; margin-left: 8px;">{{ customer_data._id }}</span>
+                    </div>
+                </div>
             </div>
             {% endif %}
             
-            <div class="search-field">
-                <span class="search-label">First Name:</span>
-                <span class="search-value {{ 'has-value' if customer_data.first_name else 'no-value' }}">
+            <div class="form-field">
+                <label class="form-label">
+                    <span class="material-icons" style="font-size: 16px;">person</span>
+                    First Name
+                </label>
+                <div class="form-input" style="background: var(--gray-50); color: var(--on-surface);">
                     {{ customer_data.first_name or 'Not provided' }}
-                </span>
+                </div>
             </div>
             
-            <div class="search-field">
-                <span class="search-label">Last Name:</span>
-                <span class="search-value {{ 'has-value' if customer_data.last_name else 'no-value' }}">
+            <div class="form-field">
+                <label class="form-label">
+                    <span class="material-icons" style="font-size: 16px;">person</span>
+                    Last Name
+                </label>
+                <div class="form-input" style="background: var(--gray-50); color: var(--on-surface);">
                     {{ customer_data.last_name or 'Not provided' }}
-                </span>
+                </div>
             </div>
             
-            <div class="search-field">
-                <span class="search-label">Email:</span>
-                <span class="search-value {{ 'has-value' if customer_data.email else 'no-value' }}">
+            <div class="form-field">
+                <label class="form-label">
+                    <span class="material-icons" style="font-size: 16px;">email</span>
+                    Email Address
+                </label>
+                <div class="form-input" style="background: var(--gray-50); color: var(--on-surface);">
                     {{ customer_data.email or 'Not provided' }}
-                </span>
+                </div>
             </div>
             
-            <div class="search-field">
-                <span class="search-label">Phone:</span>
-                <span class="search-value {{ 'has-value' if customer_data.phone else 'no-value' }}">
+            <div class="form-field">
+                <label class="form-label">
+                    <span class="material-icons" style="font-size: 16px;">phone</span>
+                    Phone Number
+                </label>
+                <div class="form-input" style="background: var(--gray-50); color: var(--on-surface);">
                     {{ customer_data.phone or 'Not provided' }}
-                </span>
+                </div>
+            </div>
             </div>
             
-            <div class="search-field">
-                <span class="search-label">Address:</span>
-                <span class="search-value {{ 'has-value' if customer_data.address else 'no-value' }}">
-                    {{ customer_data.address or 'Not provided' }}
-                </span>
+        {% if customer_data.address %}
+        <div class="form-field">
+            <label class="form-label">
+                <span class="material-icons" style="font-size: 16px;">home</span>
+                Address
+            </label>
+            <div class="form-input" style="background: var(--gray-50); color: var(--on-surface);">
+                {{ customer_data.address }}
             </div>
         </div>
+        {% endif %}
     </div>
 </div>
 
 {% if duplicates %}
-    <div class="results-summary">
-        <div class="summary-card filter-card active" data-filter="all" onclick="filterDuplicates('all')">
-            <div class="summary-number">{{ duplicates|length }}</div>
-            <div class="summary-label">Potential Duplicates Found</div>
-            <div class="filter-indicator">🔍 Show All</div>
-        </div>
-        
+<!-- Results Summary Metrics -->
         {% set high_confidence = duplicates | selectattr("similarity_score", "gt", 70) | list %}
         {% set medium_confidence = duplicates | selectattr("similarity_score", "gt", 40) | selectattr("similarity_score", "le", 70) | list %}
         {% set low_confidence = duplicates | selectattr("similarity_score", "le", 40) | list %}
         
-        <div class="summary-card filter-card" data-filter="high" onclick="filterDuplicates('high')">
-            <div class="summary-number confidence-high">{{ high_confidence|length }}</div>
-            <div class="summary-label">High Confidence</div>
-            <div class="filter-indicator">🚨 Filter High</div>
+<div class="metrics-grid mb-3">
+    <div class="metric-card clickable-metric" data-filter="all" onclick="filterDuplicates('all')">
+        <div class="metric-icon primary">
+            <span class="material-icons">search</span>
         </div>
-        
-        <div class="summary-card filter-card" data-filter="medium" onclick="filterDuplicates('medium')">
-            <div class="summary-number confidence-medium">{{ medium_confidence|length }}</div>
-            <div class="summary-label">Possible Matches</div>
-            <div class="filter-indicator">⚠️ Filter Medium</div>
+        <div class="metric-content">
+            <div class="metric-label">Total Found</div>
+            <div class="metric-value">{{ duplicates|length }}</div>
+            <div class="metric-change">
+                <span class="material-icons">visibility</span>
+                Show All
         </div>
-        
-        <div class="summary-card filter-card" data-filter="low" onclick="filterDuplicates('low')">
-            <div class="summary-number confidence-low">{{ low_confidence|length }}</div>
-            <div class="summary-label">Worth Reviewing</div>
-            <div class="filter-indicator">❓ Filter Low</div>
         </div>
     </div>
     
-    <div class="filter-status">
-        <span id="filterStatus">Showing all {{ duplicates|length }} potential duplicates</span>
-        <button id="clearFilter" onclick="filterDuplicates('all')" style="display: none;" class="btn btn-small btn-outline">
-            ✕ Clear Filter
-        </button>
+    <div class="metric-card clickable-metric" data-filter="high" onclick="filterDuplicates('high')">
+        <div class="metric-icon success">
+            <span class="material-icons">verified</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">High Confidence</div>
+            <div class="metric-value">{{ high_confidence|length }}</div>
+            <div class="metric-change positive">
+                <span class="material-icons">priority_high</span>
+                Review First
+            </div>
+        </div>
     </div>
 
-    <div class="results-container">
-        {% for duplicate in duplicates %}
-            <div class="duplicate-card confidence-{{ duplicate.confidence.class }}" 
-                 data-confidence-level="{{ duplicate.confidence.class }}"
-                 data-similarity-score="{{ duplicate.similarity_score }}">
-                <div class="duplicate-header">
-                    <div class="duplicate-rank">#{loop.index}</div>
-                    <div class="confidence-badge confidence-{{ duplicate.confidence.class }}">
-                        {{ duplicate.confidence.icon }} {{ duplicate.confidence.level }}
-                    </div>
-                    <div class="scores">
-                        <span class="score-item">
-                            <strong>Similarity:</strong> {{ duplicate.similarity_score }}%
-                        </span>
-                        <span class="score-item">
-                            <strong>Search Score:</strong> {{ "%.3f"|format(duplicate.search_score|default(0)) }}
-                        </span>
-                    </div>
-                </div>
+    <div class="metric-card clickable-metric" data-filter="medium" onclick="filterDuplicates('medium')">
+        <div class="metric-icon warning">
+            <span class="material-icons">warning</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Possible Matches</div>
+            <div class="metric-value">{{ medium_confidence|length }}</div>
+            <div class="metric-change">
+                <span class="material-icons">help</span>
+                May Need Review
+            </div>
+        </div>
+    </div>
                 
-                <div class="duplicate-content">
-                    <div class="comparison-cards-container">
-                        <!-- Original Customer Card -->
-                        <div class="comparison-card original-card">
-                            <div class="card-header">
-                                <h4 class="card-title">📝 Original Customer</h4>
-                                <div class="card-id">
-                                    {% if customer_data._id %}
-                                    ID: <span class="customer-id">{{ customer_data._id }}</span>
-                                    {% else %}
-                                    ID: <span class="customer-id">Manual Search</span>
-                                    {% endif %}
+    <div class="metric-card clickable-metric" data-filter="low" onclick="filterDuplicates('low')">
+        <div class="metric-icon error">
+            <span class="material-icons">info</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Worth Reviewing</div>
+            <div class="metric-value">{{ low_confidence|length }}</div>
+            <div class="metric-change">
+                <span class="material-icons">visibility</span>
+                Low Similarity
+            </div>
+        </div>
+    </div>
+</div>
+                                
+<!-- Filter Status -->
+<div class="card mb-3" id="filter-status-card" style="display: none;">
+    <div class="card-content">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <span class="material-icons" style="margin-right: 8px; color: var(--primary-500);">filter_list</span>
+                <span id="filterStatus">Filter active</span>
+            </div>
+            <button id="clearFilter" onclick="filterDuplicates('all')" class="btn btn-outlined btn-small">
+                <span class="material-icons">clear</span>
+                Clear Filter
+            </button>
+        </div>
+    </div>
+</div>
+                                
+<!-- Demo Mode Information Panel -->
+{% if demo_mode and demo_info %}
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons" style="margin-right: 8px;">science</span>
+            Demo Mode: Search Process Analysis
+        </h2>
+        <p class="card-subtitle">Detailed breakdown of the duplicate detection process</p>
+    </div>
+    <div class="card-content">
+        <!-- Search Process Breakdown -->
+        <div class="expandable-card">
+            <div class="expandable-header" onclick="toggleExpansion('search-process')">
+                <h3 class="expandable-title">
+                    <span class="material-icons" style="margin-right: 8px;">timeline</span>
+                    Search Process Breakdown
+                </h3>
+                <span class="material-icons expandable-icon">expand_more</span>
                                 </div>
+            <div id="search-process" class="expandable-content">
+                <div style="display: flex; flex-direction: column; gap: 16px;">
+                    {% for step in demo_info.steps %}
+                    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 16px; background: var(--gray-50); border-radius: 8px;">
+                        <div style="width: 32px; height: 32px; background: var(--primary-500); color: var(--white); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex-shrink: 0;">
+                            {{ step.step }}
                             </div>
-                            
-                            <div class="card-body">
-                                <div class="field-row">
-                                    <div class="field-label">First Name</div>
-                                    <div class="field-value field-comparison original-field" 
-                                         data-field="first_name" 
-                                         data-original="{{ customer_data.first_name or '' }}" 
-                                         data-duplicate="{{ duplicate.first_name or '' }}">
-                                        {{ customer_data.first_name or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                <div class="field-row">
-                                    <div class="field-label">Last Name</div>
-                                    <div class="field-value field-comparison original-field" 
-                                         data-field="last_name" 
-                                         data-original="{{ customer_data.last_name or '' }}" 
-                                         data-duplicate="{{ duplicate.last_name or '' }}">
-                                        {{ customer_data.last_name or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                <div class="field-row">
-                                    <div class="field-label">Email</div>
-                                    <div class="field-value field-comparison original-field" 
-                                         data-field="email" 
-                                         data-original="{{ customer_data.email or '' }}" 
-                                         data-duplicate="{{ duplicate.email or '' }}">
-                                        {{ customer_data.email or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                <div class="field-row">
-                                    <div class="field-label">Phone</div>
-                                    <div class="field-value field-comparison original-field" 
-                                         data-field="phone" 
-                                         data-original="{{ customer_data.phone or '' }}" 
-                                         data-duplicate="{{ duplicate.phone or '' }}">
-                                        {{ customer_data.phone or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                <div class="field-row">
-                                    <div class="field-label">Address</div>
-                                    <div class="field-value field-comparison original-field" 
-                                         data-field="address" 
-                                         data-original="{{ customer_data.address or '' }}" 
-                                         data-duplicate="{{ duplicate.address or '' }}">
-                                        {{ customer_data.address or 'N/A' }}
-                                    </div>
-                                </div>
-                            </div>
+                        <div style="flex: 1;">
+                            <h4 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600;">{{ step.description }}</h4>
+                            <p style="margin: 0 0 8px 0; color: var(--on-surface-variant); font-size: 14px;">{{ step.details }}</p>
+                            <p style="margin: 0; color: var(--success-600); font-size: 14px; font-weight: 500;">{{ step.result }}</p>
                         </div>
-                        
-                        <!-- VS Arrow -->
-                        <div class="comparison-vs">
-                            <div class="vs-arrow">VS</div>
-                        </div>
-                        
-                        <!-- Potential Duplicate Card -->
-                        <div class="comparison-card duplicate-card">
-                            <div class="card-header">
-                                <h4 class="card-title">🔍 Potential Duplicate</h4>
-                                <div class="card-id">ID: <span class="customer-id">{{ duplicate._id }}</span></div>
-                            </div>
-                            
-                            <div class="card-body">
-                                <div class="field-row">
-                                    <div class="field-label">First Name</div>
-                                    <div class="field-value field-comparison duplicate-field" 
-                                         data-field="first_name" 
-                                         data-original="{{ customer_data.first_name or '' }}" 
-                                         data-duplicate="{{ duplicate.first_name or '' }}">
-                                        {{ duplicate.first_name or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                <div class="field-row">
-                                    <div class="field-label">Last Name</div>
-                                    <div class="field-value field-comparison duplicate-field" 
-                                         data-field="last_name" 
-                                         data-original="{{ customer_data.last_name or '' }}" 
-                                         data-duplicate="{{ duplicate.last_name or '' }}">
-                                        {{ duplicate.last_name or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                <div class="field-row">
-                                    <div class="field-label">Email</div>
-                                    <div class="field-value field-comparison duplicate-field" 
-                                         data-field="email" 
-                                         data-original="{{ customer_data.email or '' }}" 
-                                         data-duplicate="{{ duplicate.email or '' }}">
-                                        {{ duplicate.email or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                <div class="field-row">
-                                    <div class="field-label">Phone</div>
-                                    <div class="field-value field-comparison duplicate-field" 
-                                         data-field="phone" 
-                                         data-original="{{ customer_data.phone or '' }}" 
-                                         data-duplicate="{{ duplicate.phone or '' }}">
-                                        {{ duplicate.phone or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                <div class="field-row">
-                                    <div class="field-label">Address</div>
-                                    <div class="field-value field-comparison duplicate-field" 
-                                         data-field="address" 
-                                         data-original="{{ customer_data.address or '' }}" 
-                                         data-duplicate="{{ duplicate.address or '' }}">
-                                        {{ duplicate.address or 'N/A' }}
-                                    </div>
-                                </div>
-                                
-                                {% if duplicate.record_type == 'duplicate' %}
-                                <div class="field-row">
-                                    <div class="field-label">Record Type</div>
-                                    <div class="field-value synthetic-label">✓ Confirmed Synthetic Duplicate</div>
-                                </div>
-                                {% endif %}
-                            </div>
+                        <div style="font-size: 12px; color: var(--on-surface-variant); font-family: var(--font-family-mono);">
+                            {{ step.time }}
                         </div>
                     </div>
-                    
-                    <div class="confidence-description">
-                        <strong>{{ duplicate.confidence.level }}:</strong> {{ duplicate.confidence.description }}
+                    {% endfor %}
+                            </div>
+                                    </div>
+                                </div>
+                                
+        <!-- Search Configuration -->
+        <div class="expandable-card">
+            <div class="expandable-header" onclick="toggleExpansion('search-config')">
+                <h3 class="expandable-title">
+                    <span class="material-icons" style="margin-right: 8px;">settings</span>
+                    Search Configuration
+                </h3>
+                <span class="material-icons expandable-icon">expand_more</span>
+            </div>
+            <div id="search-config" class="expandable-content">
+                <div class="grid-4">
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Name Fuzzy Edits</div>
+                            <div class="metric-value">{{ demo_info.fuzzy_settings.first_name_max_edits | default(2) }}</div>
+                        </div>
                     </div>
-                    
-                    <div class="duplicate-actions">
-                        {% if customer_data._id %}
-                        <!-- Merge functionality for existing customer records -->
-                        <button class="btn btn-small btn-primary merge-btn" 
-                                data-original-id="{{ customer_data._id }}" 
-                                data-duplicate-id="{{ duplicate._id }}" 
-                                data-duplicate-index="{{ loop.index0 }}">
-                            🔄 Merge Records
-                        </button>
-                        <button class="btn btn-small btn-secondary" onclick="alert('This would mark as reviewed in your system')">
-                            ✓ Mark as Reviewed
-                        </button>
-                        <button class="btn btn-small btn-outline" onclick="alert('This would flag as not a duplicate')">
-                            ❌ Not a Duplicate
-                        </button>
-                        {% else %}
-                        <!-- Actions for manual search results with direct merge -->
-                        <button class="btn btn-small btn-primary merge-btn-manual" 
-                                data-search-data="{{ customer_data | tojson | replace('"', '&quot;') }}" 
-                                data-duplicate-id="{{ duplicate._id }}" 
-                                data-duplicate-index="{{ loop.index0 }}">
-                            🔄 Quick Merge
-                        </button>
-                        <a href="{{ url_for('search_consumer_by_id', consumer_id=duplicate._id) }}" 
-                           class="btn btn-small btn-secondary">
-                            👤 View Full Profile
-                        </a>
-                        <a href="{{ url_for('update_customer', consumer_id=duplicate._id) }}" 
-                           class="btn btn-small btn-outline">
-                            ✏️ Update Customer
-                        </a>
-                        {% endif %}
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Email Fuzzy Edits</div>
+                            <div class="metric-value">{{ demo_info.fuzzy_settings.email_max_edits | default(1) }}</div>
+                                    </div>
+                                </div>
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Email Boost</div>
+                            <div class="metric-value">{{ demo_info.boost_weights.email | default(3) }}x</div>
+                                    </div>
+                                </div>
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Name Boost</div>
+                            <div class="metric-value">{{ demo_info.boost_weights.first_name | default(2) }}x</div>
+                        </div>
                     </div>
                 </div>
             </div>
-        {% endfor %}
-    </div>
-{% else %}
-    <div class="no-results">
-        <div class="no-results-icon">✅</div>
-        <h2>Clean Customer Record</h2>
-        <p>No duplicate records were found. This customer has a clean, unique profile in the system.</p>
-        <div class="no-results-suggestions">
-            <h4>Suggestions:</h4>
-            <ul>
-                <li>Try using partial name information</li>
-                <li>Check for common misspellings</li>
-                <li>Use alternative email addresses</li>
-                <li>Try different phone number formats</li>
-            </ul>
         </div>
-    </div>
-{% endif %}
-
-{% if stats %}
-<div class="database-stats">
-    <h3>Database Statistics</h3>
-    <div class="stats-grid">
-        <div class="stat-item">
-            <div class="stat-number">{{ "{:,}".format(stats.total_records) }}</div>
-            <div class="stat-label">Total Records</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-number">{{ "{:,}".format(stats.original_records) }}</div>
-            <div class="stat-label">Original Records</div>
-        </div>
-        <div class="stat-item">
-            <div class="stat-number">{{ "{:,}".format(stats.duplicate_records) }}</div>
-            <div class="stat-label">Known Duplicates</div>
-        </div>
-        {% if stats.total_records > 0 %}
-        <div class="stat-item">
-            <div class="stat-number">{{ "%.1f"|format((stats.duplicate_records/stats.total_records)*100) }}%</div>
-            <div class="stat-label">Duplicate Rate</div>
+                                
+        <!-- Performance Metrics -->
+        {% if performance_metrics %}
+        <div class="expandable-card">
+            <div class="expandable-header" onclick="toggleExpansion('performance-metrics')">
+                <h3 class="expandable-title">
+                    <span class="material-icons" style="margin-right: 8px;">speed</span>
+                    Performance Metrics
+                </h3>
+                <span class="material-icons expandable-icon">expand_more</span>
+            </div>
+            <div id="performance-metrics" class="expandable-content">
+                <div class="grid-3">
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Search Time</div>
+                            <div class="metric-value">{{ performance_metrics.search_time | default(0) }}ms</div>
+                        </div>
+                    </div>
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Records Scanned</div>
+                            <div class="metric-value">{{ performance_metrics.total_candidates | default(0) | string }}</div>
+                        </div>
+                    </div>
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Duplicates Found</div>
+                            <div class="metric-value">{{ performance_metrics.duplicates_found | default(0) }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
         {% endif %}
     </div>
 </div>
 {% endif %}
 
-<!-- Merge Records Popup -->
-<div id="mergePopup" class="merge-popup-overlay" style="display: none;">
-    <div class="merge-popup">
-        <div class="merge-popup-header">
-            <h3>🔄 Merge Customer Records</h3>
-            <button class="popup-close" onclick="closeMergePopup()">&times;</button>
+<!-- Duplicate Results -->
+<div id="duplicates-container">
+    {% for duplicate in duplicates %}
+    <div class="card mb-3 duplicate-item" data-confidence="{{ 'high' if duplicate.similarity_score > 70 else ('medium' if duplicate.similarity_score > 40 else 'low') }}" data-duplicate-id="{{ duplicate._id }}">
+        <div class="card-header">
+            <div class="card-header-content">
+                <div class="card-header-main">
+                    <h3 class="card-title">
+                        <span class="material-icons">person</span>
+                        {{ duplicate.first_name or 'Unknown' }} {{ duplicate.last_name or 'Unknown' }}
+                    </h3>
+                    <div class="confidence-badge {{ 'high' if duplicate.similarity_score > 70 else ('medium' if duplicate.similarity_score > 40 else 'low') }}">
+                        {{ duplicate.similarity_score }}% Match
+                        {% if duplicate.similarity_score > 70 %}
+                        • High Confidence
+                        {% elif duplicate.similarity_score > 40 %}
+                        • Possible Match
+                        {% else %}
+                        • Worth Reviewing
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-header-id">
+                    ID: {{ duplicate._id }}
+                </div>
+            </div>
         </div>
-        
-        <div class="merge-popup-content">
-            <p class="merge-instructions">
-                Select which fields from the potential duplicate should be merged into the original customer record.
-                Fields with checkboxes will be copied from the duplicate to the original.
-            </p>
-            
-            <form id="mergeForm" action="{{ url_for('confirm_customer_action') }}" method="POST">
-                <input type="hidden" name="choice" value="merge">
-                <input type="hidden" name="existing_customer_id" id="existingCustomerId">
-                <input type="hidden" name="customer_data" id="mergeCustomerData">
-                
-                <div class="merge-comparison">
-                    <div class="merge-column">
-                        <h4>📝 Original Customer (Target)</h4>
-                        <div id="originalCustomerData" class="merge-customer-data">
-                            <!-- Original customer data will be populated here -->
+        <div class="card-content">
+            <!-- Side-by-side comparison -->
+            <div class="grid-2">
+                <div class="comparison-section">
+                    <h4 class="comparison-title">
+                        <span class="material-icons">search</span>
+                        Search Query
+                    </h4>
+                    <div class="comparison-fields">
+                        <div class="comparison-field">
+                            <span class="comparison-field-label">First Name:</span>
+                            <span class="comparison-field-value">{{ customer_data.first_name or 'Not provided' }}</span>
                         </div>
-                    </div>
-                    
-                    <div class="merge-arrow">➜</div>
-                    
-                    <div class="merge-column">
-                        <h4>🔍 Potential Duplicate (Source)</h4>
-                        <div id="duplicateCustomerData" class="merge-customer-data">
-                            <!-- Duplicate customer data with checkboxes will be populated here -->
+                        <div class="comparison-field">
+                            <span class="comparison-field-label">Last Name:</span>
+                            <span class="comparison-field-value">{{ customer_data.last_name or 'Not provided' }}</span>
+                        </div>
+                        <div class="comparison-field">
+                            <span class="comparison-field-label">Email:</span>
+                            <span class="comparison-field-value text-truncate" title="{{ customer_data.email or 'Not provided' }}">{{ customer_data.email or 'Not provided' }}</span>
+                        </div>
+                        <div class="comparison-field">
+                            <span class="comparison-field-label">Phone:</span>
+                            <span class="comparison-field-value">{{ customer_data.phone or 'Not provided' }}</span>
                         </div>
                     </div>
                 </div>
                 
-                <div class="merge-actions">
-                    <button type="submit" class="btn btn-primary">
-                        ✅ Confirm Merge
-                    </button>
-                    <button type="button" class="btn btn-secondary" onclick="closeMergePopup()">
-                        ❌ Cancel
-                    </button>
+                <div class="comparison-section">
+                    <h4 class="comparison-title" style="color: var(--success-700);">
+                        <span class="material-icons">person</span>
+                        Found Record
+                    </h4>
+                    <div class="comparison-fields">
+                        <div class="comparison-field">
+                            <span class="comparison-field-label">First Name:</span>
+                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.first_name and duplicate.first_name and customer_data.first_name.lower() == duplicate.first_name.lower() else ('field-highlight-partial' if customer_data.first_name and duplicate.first_name else 'field-highlight-different') }}">{{ duplicate.first_name or 'Not provided' }}</span>
+                        </div>
+                        <div class="comparison-field">
+                            <span class="comparison-field-label">Last Name:</span>
+                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.last_name and duplicate.last_name and customer_data.last_name.lower() == duplicate.last_name.lower() else ('field-highlight-partial' if customer_data.last_name and duplicate.last_name else 'field-highlight-different') }}">{{ duplicate.last_name or 'Not provided' }}</span>
+                        </div>
+                        <div class="comparison-field">
+                            <span class="comparison-field-label">Email:</span>
+                            <span class="comparison-field-value text-truncate {{ 'field-highlight-exact' if customer_data.email and duplicate.email and customer_data.email.lower() == duplicate.email.lower() else ('field-highlight-partial' if customer_data.email and duplicate.email else 'field-highlight-different') }}" title="{{ duplicate.email or 'Not provided' }}">{{ duplicate.email or 'Not provided' }}</span>
+                        </div>
+                        <div class="comparison-field">
+                            <span class="comparison-field-label">Phone:</span>
+                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.phone and duplicate.phone and customer_data.phone == duplicate.phone else ('field-highlight-partial' if customer_data.phone and duplicate.phone else 'field-highlight-different') }}">{{ duplicate.phone or 'Not provided' }}</span>
+                        </div>
+                    </div>
                 </div>
-            </form>
+            </div>
+                    
+            <!-- Demo Mode Scoring Breakdown -->
+            {% if demo_mode and duplicate.demo_breakdown %}
+            <div class="expandable-card" style="margin-top: 24px;">
+                <div class="expandable-header" onclick="toggleExpansion('scoring-{{ loop.index }}')">
+                    <h4 class="expandable-title">
+                        <span class="material-icons" style="margin-right: 8px;">analytics</span>
+                        Detailed Scoring Breakdown
+                    </h4>
+                    <span class="material-icons expandable-icon">expand_more</span>
+                </div>
+                <div id="scoring-{{ loop.index }}" class="expandable-content">
+                    <div class="grid-2">
+                        {% for field, score in duplicate.demo_breakdown.items() %}
+                        <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--gray-50); border-radius: 8px;">
+                            <div style="min-width: 80px;">
+                                <div style="font-weight: 600; color: var(--on-surface);">{{ field.replace('_', ' ').title() }}</div>
+                                <div style="font-size: 12px; color: var(--on-surface-variant);">{{ score.max_score }} points max</div>
+                            </div>
+                            <div style="flex: 1; display: flex; align-items: center; gap: 8px;">
+                                <div style="flex: 1; background: var(--gray-200); height: 8px; border-radius: 4px; overflow: hidden;">
+                                    <div style="width: {{ (score.score / score.max_score * 100) if score.max_score > 0 else 0 }}%; height: 100%; background: {{ 'var(--success-500)' if score.score == score.max_score else ('var(--warning-500)' if score.score > score.max_score * 0.5 else 'var(--error-500)') }};"></div>
+                                </div>
+                                <div style="font-weight: 600; color: var(--on-surface); min-width: 60px; text-align: right;">
+                                    {{ score.score }}/{{ score.max_score }}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+                </div>
+                
+        <!-- Actions -->
+        <div class="card-actions">
+            {% if customer_data._id %}
+            <a href="{{ url_for('update_customer', consumer_id=duplicate._id) }}" class="btn btn-outlined">
+                <span class="material-icons">edit</span>
+                Update Record
+            </a>
+            <button class="btn btn-success" onclick="mergeRecords('{{ customer_data._id }}', '{{ duplicate._id }}')">
+                <span class="material-icons">merge</span>
+                Merge Records
+                    </button>
+            {% else %}
+            <button class="btn btn-outlined" onclick="useAsNewCustomer({{ duplicate|tojson|safe if duplicate else '{}' }})">
+                <span class="material-icons">person_add</span>
+                Use This Record
+                    </button>
+            <a href="{{ url_for('search_consumer_by_id', consumer_id=duplicate._id) }}" class="btn btn-contained">
+                <span class="material-icons">visibility</span>
+                View Full Profile
+            </a>
+            {% endif %}
         </div>
     </div>
+    {% endfor %}
 </div>
 
-<script>
-console.log('Starting to load merge functionality...');
-
-// Store duplicate data for merge functionality
-let duplicatesData = [];
-
-{% if duplicates %}
-duplicatesData = [
-    {% for duplicate in duplicates %}
-    {
-        _id: "{{ duplicate._id }}",
-        first_name: "{{ (duplicate.first_name or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}",
-        last_name: "{{ (duplicate.last_name or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}",
-        email: "{{ (duplicate.email or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}",
-        phone: "{{ (duplicate.phone or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}",
-        address: "{{ (duplicate.address or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}"
-    }{% if not loop.last %},{% endif %}
-    {% endfor %}
-];
+{% else %}
+<!-- No Duplicates Found -->
+<div class="card">
+    <div class="card-content" style="text-align: center; padding: 48px 24px;">
+        <div class="metric-icon success" style="margin: 0 auto 24px auto; width: 64px; height: 64px;">
+            <span class="material-icons" style="font-size: 32px;">verified</span>
+                </div>
+        <h2 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: var(--on-surface);">No Duplicates Found</h2>
+        <p style="margin: 0 0 32px 0; color: var(--on-surface-variant); font-size: 16px; line-height: 1.5; max-width: 400px; margin-left: auto; margin-right: auto;">
+            Great! No potential duplicate records were found for this customer. You can proceed with confidence.
+        </p>
+        
+        {% if not customer_data._id %}
+        <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+            <form method="POST" action="{{ url_for('add_customer') }}" style="display: inline-block;">
+                {% for field, value in customer_data.items() %}
+                    {% if field != '_id' and value %}
+                    <input type="hidden" name="{{ field }}" value="{{ value }}">
+                    {% endif %}
+                {% endfor %}
+                <button type="submit" class="btn btn-contained">
+                    <span class="material-icons">person_add</span>
+                    Add as New Customer
+                </button>
+            </form>
+            <a href="{{ url_for('index') }}" class="btn btn-outlined">
+                <span class="material-icons">search</span>
+                New Search
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
 {% endif %}
 
-// Original customer data
-const originalCustomer = {
-    _id: "{{ customer_data._id or '' }}",
-    first_name: "{{ (customer_data.first_name or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}",
-    last_name: "{{ (customer_data.last_name or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}",
-    email: "{{ (customer_data.email or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}",
-    phone: "{{ (customer_data.phone or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}",
-    address: "{{ (customer_data.address or '') | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') | replace('\t', '\\t') }}"
-};
-
-function openMergePopup(originalId, duplicateId, duplicateIndex) {
-    console.log('openMergePopup called with:', originalId, duplicateId, duplicateIndex);
-    console.log('duplicatesData:', duplicatesData);
-    
-    const duplicate = duplicatesData[duplicateIndex];
-    if (!duplicate) {
-        alert('Error: Duplicate data not found - Index: ' + duplicateIndex + ', Data length: ' + duplicatesData.length);
-        return;
-    }
-    
-    // Set hidden form values
-    document.getElementById('existingCustomerId').value = duplicateId;
-    
-    // Pass the original customer data so backend knows which record to delete after merge
-    document.getElementById('mergeCustomerData').value = JSON.stringify(originalCustomer);
-    
-    // Populate original customer data (read-only)
-    const originalDiv = document.getElementById('originalCustomerData');
-    originalDiv.innerHTML = `
-        <div class="merge-field">
-            <label class="merge-label">Customer ID:</label>
-            <span class="merge-value customer-id">${escapeHtml(originalCustomer._id) || 'N/A'}</span>
-        </div>
-        <div class="merge-field">
-            <label class="merge-label">First Name:</label>
-            <span class="merge-value">${escapeHtml(originalCustomer.first_name) || 'N/A'}</span>
-        </div>
-        <div class="merge-field">
-            <label class="merge-label">Last Name:</label>
-            <span class="merge-value">${escapeHtml(originalCustomer.last_name) || 'N/A'}</span>
-        </div>
-        <div class="merge-field">
-            <label class="merge-label">Email:</label>
-            <span class="merge-value">${escapeHtml(originalCustomer.email) || 'N/A'}</span>
-        </div>
-        <div class="merge-field">
-            <label class="merge-label">Phone:</label>
-            <span class="merge-value">${escapeHtml(originalCustomer.phone) || 'N/A'}</span>
-        </div>
-        <div class="merge-field">
-            <label class="merge-label">Address:</label>
-            <span class="merge-value">${escapeHtml(originalCustomer.address) || 'N/A'}</span>
-        </div>
-    `;
-    
-    // Populate duplicate customer data with checkboxes
-    const duplicateDiv = document.getElementById('duplicateCustomerData');
-    duplicateDiv.innerHTML = `
-        <div class="merge-field">
-            <label class="merge-label">Customer ID:</label>
-            <span class="merge-value customer-id">${escapeHtml(duplicate._id)}</span>
-        </div>
-        <div class="merge-field ${getDifferenceClass('first_name', originalCustomer.first_name, duplicate.first_name)}">
-            <div class="merge-checkbox-container">
-                <input type="checkbox" id="merge_first_name" name="merge_first_name" value="${escapeHtml(duplicate.first_name)}" 
-                       ${shouldAutoCheck('first_name', originalCustomer.first_name, duplicate.first_name) ? 'checked' : ''}>
-                <label for="merge_first_name" class="merge-label">First Name:</label>
-            </div>
-            <span class="merge-value">${escapeHtml(duplicate.first_name) || 'N/A'}</span>
-        </div>
-        <div class="merge-field ${getDifferenceClass('last_name', originalCustomer.last_name, duplicate.last_name)}">
-            <div class="merge-checkbox-container">
-                <input type="checkbox" id="merge_last_name" name="merge_last_name" value="${escapeHtml(duplicate.last_name)}"
-                       ${shouldAutoCheck('last_name', originalCustomer.last_name, duplicate.last_name) ? 'checked' : ''}>
-                <label for="merge_last_name" class="merge-label">Last Name:</label>
-            </div>
-            <span class="merge-value">${escapeHtml(duplicate.last_name) || 'N/A'}</span>
-        </div>
-        <div class="merge-field ${getDifferenceClass('email', originalCustomer.email, duplicate.email)}">
-            <div class="merge-checkbox-container">
-                <input type="checkbox" id="merge_email" name="merge_email" value="${escapeHtml(duplicate.email)}"
-                       ${shouldAutoCheck('email', originalCustomer.email, duplicate.email) ? 'checked' : ''}>
-                <label for="merge_email" class="merge-label">Email:</label>
-            </div>
-            <span class="merge-value">${escapeHtml(duplicate.email) || 'N/A'}</span>
-        </div>
-        <div class="merge-field ${getDifferenceClass('phone', originalCustomer.phone, duplicate.phone)}">
-            <div class="merge-checkbox-container">
-                <input type="checkbox" id="merge_phone" name="merge_phone" value="${escapeHtml(duplicate.phone)}"
-                       ${shouldAutoCheck('phone', originalCustomer.phone, duplicate.phone) ? 'checked' : ''}>
-                <label for="merge_phone" class="merge-label">Phone:</label>
-            </div>
-            <span class="merge-value">${escapeHtml(duplicate.phone) || 'N/A'}</span>
-        </div>
-        <div class="merge-field ${getDifferenceClass('address', originalCustomer.address, duplicate.address)}">
-            <div class="merge-checkbox-container">
-                <input type="checkbox" id="merge_address" name="merge_address" value="${escapeHtml(duplicate.address)}"
-                       ${shouldAutoCheck('address', originalCustomer.address, duplicate.address) ? 'checked' : ''}>
-                <label for="merge_address" class="merge-label">Address:</label>
-            </div>
-            <span class="merge-value">${escapeHtml(duplicate.address) || 'N/A'}</span>
-        </div>
-    `;
-    
-    // Show popup
-    document.getElementById('mergePopup').style.display = 'flex';
-    document.body.style.overflow = 'hidden';
-}
-
-function closeMergePopup() {
-    document.getElementById('mergePopup').style.display = 'none';
-    document.body.style.overflow = 'auto';
-}
-
-function getDifferenceClass(field, originalValue, duplicateValue) {
-    const orig = (originalValue || '').toLowerCase().trim();
-    const dup = (duplicateValue || '').toLowerCase().trim();
-    return orig !== dup ? 'field-different' : '';
-}
-
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-function shouldAutoCheck(field, originalValue, duplicateValue) {
-    const orig = (originalValue || '').trim();
-    const dup = (duplicateValue || '').trim();
-    
-    // Auto-check if duplicate has value and original doesn't
-    if (dup && !orig) return true;
-    
-    // Auto-check if duplicate value is longer/more complete
-    if (dup && orig && dup.length > orig.length) return true;
-    
-    return false;
-}
-
-// Highlight field differences on page load
-document.addEventListener('DOMContentLoaded', function() {
-    const fieldComparisons = document.querySelectorAll('.field-comparison');
-    
-    fieldComparisons.forEach(function(element) {
-        const original = element.getAttribute('data-original').toLowerCase().trim();
-        const duplicate = element.getAttribute('data-duplicate').toLowerCase().trim();
-        
-        if (original !== duplicate) {
-            element.classList.add('field-different');
-        }
-    });
-});
-
-// Close popup when clicking outside
-document.addEventListener('DOMContentLoaded', function() {
-    const mergePopup = document.getElementById('mergePopup');
-    if (mergePopup) {
-        mergePopup.addEventListener('click', function(e) {
-            if (e.target === this) {
-                closeMergePopup();
-            }
-        });
-    }
-});
-
-// Initialize merge button event listeners when DOM is ready
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('Setting up merge button listeners...');
-    
-    // Add event listeners to all merge buttons
-    const mergeButtons = document.querySelectorAll('.merge-btn');
-    const manualMergeButtons = document.querySelectorAll('.merge-btn-manual');
-    
-    // Handle existing customer merge buttons
-    mergeButtons.forEach(function(button) {
-        button.addEventListener('click', function() {
-            const originalId = this.getAttribute('data-original-id');
-            const duplicateId = this.getAttribute('data-duplicate-id');
-            const duplicateIndex = parseInt(this.getAttribute('data-duplicate-index'));
-            
-            console.log('Merge button clicked:', { originalId, duplicateId, duplicateIndex });
-            
-            if (typeof openMergePopup === 'function') {
-                openMergePopup(originalId, duplicateId, duplicateIndex);
-            } else {
-                console.error('openMergePopup function not available');
-                alert('Merge functionality is not ready. Please refresh the page and try again.');
-            }
-        });
-    });
-    
-    // Handle manual search merge buttons
-    manualMergeButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const searchDataStr = this.getAttribute('data-search-data');
-            const duplicateId = this.getAttribute('data-duplicate-id');
-            
-            alert('Quick merge from manual search will be available soon. Please use "View Full Profile" for now.');
-        });
-    });
-    
-    console.log('Merge functionality loaded successfully. Functions available:', {
-    openMergePopup: typeof openMergePopup,
-    closeMergePopup: typeof closeMergePopup,
-    escapeHtml: typeof escapeHtml,
-    mergeButtonsCount: mergeButtons.length,
-    manualMergeButtonsCount: manualMergeButtons ? manualMergeButtons.length : 0
-});
-});
-
-// Duplicate filtering functionality
+<script>
+// Filter functionality
 let currentFilter = 'all';
 
-function filterDuplicates(filterType) {
-    console.log('Filtering duplicates by:', filterType);
+function filterDuplicates(filter) {
+    currentFilter = filter;
+    const duplicates = document.querySelectorAll('.duplicate-item');
+    const filterStatusCard = document.getElementById('filter-status-card');
+    const filterStatus = document.getElementById('filterStatus');
+    const clearFilter = document.getElementById('clearFilter');
+    const metricCards = document.querySelectorAll('.clickable-metric');
     
-    currentFilter = filterType;
-    
-    // Update active filter card
-    document.querySelectorAll('.filter-card').forEach(card => {
+    // Update metric card active states
+    metricCards.forEach(card => {
         card.classList.remove('active');
+        if (card.dataset.filter === filter) {
+            card.classList.add('active');
+            card.style.background = 'var(--primary-100)';
+            card.style.borderColor = 'var(--primary-500)';
+        } else {
+            card.style.background = '';
+            card.style.borderColor = '';
+        }
     });
-    document.querySelector(`[data-filter="${filterType}"]`).classList.add('active');
     
-    // Get all duplicate cards
-    const duplicateCards = document.querySelectorAll('.duplicate-card');
     let visibleCount = 0;
     
-    duplicateCards.forEach(card => {
-        let shouldShow = false;
-        const similarityScore = parseInt(card.getAttribute('data-similarity-score') || 0);
-        
-        switch(filterType) {
-            case 'all':
-                shouldShow = true;
-                break;
-            case 'high':
-                shouldShow = similarityScore > 70;
-                break;
-            case 'medium':
-                shouldShow = similarityScore > 40 && similarityScore <= 70;
-                break;
-            case 'low':
-                shouldShow = similarityScore <= 40;
-                break;
-        }
+    duplicates.forEach(duplicate => {
+        const confidence = duplicate.dataset.confidence;
+        const shouldShow = filter === 'all' || confidence === filter;
         
         if (shouldShow) {
-            card.style.display = 'block';
-            card.style.animation = 'fadeIn 0.3s ease-in';
+            duplicate.style.display = 'block';
             visibleCount++;
         } else {
-            card.style.display = 'none';
+            duplicate.style.display = 'none';
         }
     });
     
     // Update filter status
-    updateFilterStatus(filterType, visibleCount);
-    
-    // Show/hide clear filter button
-    const clearButton = document.getElementById('clearFilter');
-    if (filterType === 'all') {
-        clearButton.style.display = 'none';
+    if (filter === 'all') {
+        filterStatusCard.style.display = 'none';
     } else {
-        clearButton.style.display = 'inline-block';
+        filterStatusCard.style.display = 'block';
+        const filterLabels = {
+            'high': 'high confidence matches',
+            'medium': 'possible matches',
+            'low': 'low confidence matches'
+        };
+        filterStatus.textContent = `Showing ${visibleCount} ${filterLabels[filter] || filter}`;
     }
 }
 
-function updateFilterStatus(filterType, count) {
-    const statusElement = document.getElementById('filterStatus');
-    const filterNames = {
-        'all': 'all potential duplicates',
-        'high': 'high confidence matches',
-        'medium': 'possible matches', 
-        'low': 'low confidence matches'
-    };
+// Expandable sections
+function toggleExpansion(elementId) {
+    const element = document.getElementById(elementId);
+    const card = element.closest('.expandable-card');
+    const icon = card.querySelector('.expandable-icon');
     
-    const filterIcons = {
-        'all': '🔍',
-        'high': '🚨',
-        'medium': '⚠️',
-        'low': '❓'
-    };
-    
-    statusElement.innerHTML = `${filterIcons[filterType]} Showing ${count} ${filterNames[filterType]}`;
+    if (card.classList.contains('expanded')) {
+        card.classList.remove('expanded');
+        icon.textContent = 'expand_more';
+    } else {
+        card.classList.add('expanded');
+        icon.textContent = 'expand_less';
+    }
 }
 
-// Add CSS animation for smooth filtering
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
+// Merge records functionality
+function mergeRecords(originalId, duplicateId) {
+    // Find the original customer data and duplicate data from the page
+    const originalData = {{ customer_data | tojson | safe }};
+    const duplicateElement = document.querySelector(`[data-duplicate-id="${duplicateId}"]`);
+    
+    if (!duplicateElement) {
+        alert('Error: Could not find duplicate record data');
+        return;
     }
-`;
-document.head.appendChild(style);
+    
+    // Extract duplicate data from the page (stored in data attributes or find from duplicates array)
+    let duplicateData = null;
+    {% if duplicates %}
+    const duplicatesData = {{ duplicates | tojson | safe }};
+    duplicateData = duplicatesData.find(d => d._id === duplicateId);
+    {% endif %}
+    
+    if (!duplicateData) {
+        alert('Error: Could not find duplicate record data');
+        return;
+    }
+    
+    showMergeDialog(originalData, duplicateData);
+}
+
+// Show merge dialog with side-by-side comparison
+function showMergeDialog(original, duplicate) {
+    // Create modal overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'merge-dialog-overlay';
+    overlay.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.8);
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(4px);
+    `;
+    
+    // Create dialog
+    const dialog = document.createElement('div');
+    dialog.className = 'merge-dialog';
+    dialog.style.cssText = `
+        background: var(--white);
+        border-radius: 16px;
+        max-width: 90vw;
+        max-height: 90vh;
+        width: 1000px;
+        overflow-y: auto;
+        box-shadow: 0 20px 80px rgba(0, 0, 0, 0.3);
+        position: relative;
+    `;
+    
+    dialog.innerHTML = `
+        <div style="padding: 32px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px;">
+                <div>
+                    <h2 style="margin: 0; font-size: 24px; font-weight: 600; color: var(--on-surface);">Merge Customer Records</h2>
+                    <p style="margin: 8px 0 0 0; color: var(--on-surface-variant);">Select which information to keep in the merged record</p>
+        </div>
+                <button onclick="closeMergeDialog()" style="background: none; border: none; font-size: 24px; cursor: pointer; color: var(--on-surface-variant);">×</button>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px;">
+                <div>
+                    <h3 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 600; color: var(--primary-600);">
+                        <span class="material-icons" style="margin-right: 8px; vertical-align: middle;">verified</span>
+                        Original Record
+                    </h3>
+                    <div class="merge-record-card" style="background: var(--gray-50); padding: 16px; border-radius: 8px;">
+                        <div style="font-family: var(--font-family-mono); font-size: 12px; color: var(--on-surface-variant); margin-bottom: 12px;">
+                            ID: ${original._id}
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 12px;">
+                            <div><strong>Name:</strong> ${original.first_name || 'N/A'} ${original.last_name || 'N/A'}</div>
+                            <div><strong>Email:</strong> ${original.email || 'N/A'}</div>
+                            <div><strong>Phone:</strong> ${original.phone || 'N/A'}</div>
+                            <div><strong>Address:</strong> ${original.address || 'N/A'}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h3 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 600; color: var(--warning-600);">
+                        <span class="material-icons" style="margin-right: 8px; vertical-align: middle;">content_copy</span>
+                        Duplicate Record
+                    </h3>
+                    <div class="merge-record-card" style="background: var(--warning-50); padding: 16px; border-radius: 8px;">
+                        <div style="font-family: var(--font-family-mono); font-size: 12px; color: var(--on-surface-variant); margin-bottom: 12px;">
+                            ID: ${duplicate._id}
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 12px;">
+                            <div><strong>Name:</strong> ${duplicate.first_name || 'N/A'} ${duplicate.last_name || 'N/A'}</div>
+                            <div><strong>Email:</strong> ${duplicate.email || 'N/A'}</div>
+                            <div><strong>Phone:</strong> ${duplicate.phone || 'N/A'}</div>
+                            <div><strong>Address:</strong> ${duplicate.address || 'N/A'}</div>
+        </div>
+            </div>
+        </div>
+            </div>
+            
+            <div style="margin-bottom: 32px;">
+                <h3 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 600; color: var(--on-surface);">
+                    <span class="material-icons" style="margin-right: 8px; vertical-align: middle;">tune</span>
+                    Select Fields to Keep
+                </h3>
+                <div style="background: var(--gray-50); padding: 16px; border-radius: 8px;">
+                    ${generateFieldSelectors(original, duplicate)}
+        </div>
+            </div>
+            
+            <div style="display: flex; gap: 16px; justify-content: flex-end;">
+                <button onclick="closeMergeDialog()" class="btn btn-outlined">
+                    <span class="material-icons">close</span>
+                    Cancel
+                </button>
+                <button onclick="performMerge('${original._id}', '${duplicate._id}')" class="btn btn-contained" style="background: var(--success-500);">
+                    <span class="material-icons">merge</span>
+                    Merge Records
+                </button>
+            </div>
+        </div>
+    `;
+    
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
+    
+    // Close on overlay click
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeMergeDialog();
+    });
+}
+
+// Generate field selectors for merge dialog
+function generateFieldSelectors(original, duplicate) {
+    const fields = [
+        { key: 'first_name', label: 'First Name', icon: 'person' },
+        { key: 'last_name', label: 'Last Name', icon: 'person' },
+        { key: 'email', label: 'Email', icon: 'email' },
+        { key: 'phone', label: 'Phone', icon: 'phone' },
+        { key: 'address', label: 'Address', icon: 'home' }
+    ];
+    
+    return fields.map(field => {
+        const originalValue = original[field.key] || '';
+        const duplicateValue = duplicate[field.key] || '';
+        
+        if (!originalValue && !duplicateValue) return '';
+        
+        return `
+            <div style="margin-bottom: 20px; padding: 16px; background: var(--white); border-radius: 8px; border: 1px solid var(--gray-200);">
+                <div style="display: flex; align-items: center; margin-bottom: 12px;">
+                    <span class="material-icons" style="margin-right: 8px; color: var(--on-surface-variant);">${field.icon}</span>
+                    <strong style="font-size: 16px;">${field.label}</strong>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <label style="display: flex; align-items: center; padding: 12px; background: var(--gray-50); border-radius: 6px; cursor: pointer; ${originalValue ? '' : 'opacity: 0.5;'}">
+                        <input type="radio" name="${field.key}" value="original" ${originalValue ? 'checked' : 'disabled'} style="margin-right: 8px;">
+                        <div>
+                            <div style="font-size: 12px; color: var(--primary-600); font-weight: 500;">Original</div>
+                            <div style="font-size: 14px; color: var(--on-surface);">${originalValue || 'No data'}</div>
+                        </div>
+                    </label>
+                    
+                    <label style="display: flex; align-items: center; padding: 12px; background: var(--warning-50); border-radius: 6px; cursor: pointer; ${duplicateValue ? '' : 'opacity: 0.5;'}">
+                        <input type="radio" name="${field.key}" value="duplicate" ${duplicateValue && !originalValue ? 'checked' : (duplicateValue ? '' : 'disabled')} style="margin-right: 8px;">
+                        <div>
+                            <div style="font-size: 12px; color: var(--warning-600); font-weight: 500;">Duplicate</div>
+                            <div style="font-size: 14px; color: var(--on-surface);">${duplicateValue || 'No data'}</div>
+                        </div>
+                    </label>
+                </div>
+            </div>
+        `;
+    }).filter(html => html).join('');
+}
+
+// Close merge dialog
+function closeMergeDialog() {
+    const overlay = document.querySelector('.merge-dialog-overlay');
+    if (overlay) {
+        document.body.removeChild(overlay);
+    }
+}
+
+// Perform the actual merge
+function performMerge(originalId, duplicateId) {
+    const dialog = document.querySelector('.merge-dialog');
+    const formData = new FormData();
+    
+    // Get selected values for each field
+    const fieldSelections = {};
+    const radios = dialog.querySelectorAll('input[type="radio"]:checked');
+    radios.forEach(radio => {
+        fieldSelections[radio.name] = radio.value;
+    });
+    
+    // Prepare merge data
+    const mergeData = {
+        original_id: originalId,
+        duplicate_id: duplicateId,
+        field_selections: fieldSelections
+    };
+    
+    // Send merge request
+    fetch('/merge_records', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(mergeData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        closeMergeDialog();
+        if (data.success) {
+            // Show success message and reload
+            alert('Records merged successfully!');
+            location.reload();
+        } else {
+            alert('Error merging records: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        closeMergeDialog();
+        alert('Error merging records: ' + error.message);
+    });
+}
+
+// Use as new customer
+function useAsNewCustomer(customerData) {
+    // Fill a form with the customer data and redirect to add customer page
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("add_customer") }}';
+    
+    Object.keys(customerData).forEach(key => {
+        if (key !== '_id' && customerData[key]) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = key;
+            input.value = customerData[key];
+            form.appendChild(input);
+        }
+    });
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    // Set initial filter to 'all'
+    filterDuplicates('all');
+    
+    // Add hover effects to clickable metric cards
+    const metricCards = document.querySelectorAll('.clickable-metric');
+    metricCards.forEach(card => {
+        card.style.cursor = 'pointer';
+        card.addEventListener('mouseenter', function() {
+            if (!this.classList.contains('active')) {
+                this.style.background = 'var(--gray-50)';
+            }
+        });
+        card.addEventListener('mouseleave', function() {
+            if (!this.classList.contains('active')) {
+                this.style.background = '';
+            }
+        });
+    });
+});
 </script>
+
+<!-- Additional CSS for field highlighting -->
+<style>
+.field-highlight-exact {
+    background: var(--success-100);
+    color: var(--success-800);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-weight: 500;
+}
+
+.field-highlight-partial {
+    background: var(--warning-100);
+    color: var(--warning-800);
+    padding: 2px 4px;
+    border-radius: 4px;
+}
+
+.field-highlight-different {
+    background: var(--gray-100);
+    color: var(--gray-700);
+    padding: 2px 4px;
+    border-radius: 4px;
+}
+
+.clickable-metric {
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+}
+
+.clickable-metric:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--elevation-4);
+}
+
+.clickable-metric.active {
+    background: var(--primary-100) !important;
+    border-color: var(--primary-500) !important;
+}
+</style>
+
 {% endblock %}

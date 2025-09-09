@@ -32,6 +32,29 @@ A comprehensive demonstration of **MongoDB Atlas Search** for intelligent custom
 - ✅ **Environment-based configuration** for dev/staging/production
 - ✅ **Infrastructure-as-Code** (Terraform) for automated deployments
 
+## 🔬 **Demo Mode Features**
+
+**NEW**: Enhanced demo capabilities for customer presentations and training!
+
+### **Interactive Demo Experience**
+- ✅ **Real-time Performance Metrics** - See search times, candidates examined, records/second
+- ✅ **Step-by-step Process Breakdown** - Visualize Atlas Search execution phases
+- ✅ **Detailed Similarity Scoring** - Field-by-field score explanations with visual indicators
+- ✅ **Business Impact Statistics** - Cost savings, data quality metrics, duplicate percentages
+- ✅ **Search Configuration Display** - Fuzzy matching settings, boost weights, threshold impact
+
+### **Demo Mode Toggle**
+Easily enable/disable demo features via:
+- **Navigation Bar Toggle** - Quick on/off switch in main navigation
+- **Settings Page Control** - Detailed configuration with feature preview
+- **Session-based** - Settings persist across searches during demo session
+
+### **Customer Presentation Ready**
+- 🎯 **Expandable Information Panels** - Show/hide technical details as needed
+- 🎯 **Visual Confidence Indicators** - Color-coded field matching (exact/partial/none)
+- 🎯 **Performance Benchmarks** - Impressive speed metrics for large datasets
+- 🎯 **Business ROI Calculations** - Automatic savings estimates based on duplicate reduction
+
 ## 📋 **Quick Start**
 
 ### **1. Prerequisites**
@@ -134,6 +157,50 @@ query = {
         }
     }
 }
+```
+
+## 🏗️ **Architecture & Performance**
+
+### **Enhanced System Design**
+- **Dual-Structure Results** - New enhanced `find_duplicates_for_customer()` returns both duplicate results and demo information
+- **Performance Monitoring** - Real-time timing for Atlas Search queries and similarity calculations  
+- **Memory Optimization** - Efficient batch processing for large datasets with configurable batch sizes
+- **Session Management** - User settings persist across demo sessions for consistent experience
+- **Field Mapping Layer** - Automatic conversion between database field names and UI-friendly display names
+
+### **Performance Optimizations**
+- **Index Strategy** - Optimized compound indexes for multi-field searches
+- **Query Efficiency** - Increased result limits (3x) for better candidate selection with smart filtering
+- **Scoring Optimization** - Parallel scoring calculations with early termination for low-confidence matches
+- **UI Responsiveness** - Expandable sections reduce initial load, show details on demand
+- **Database Connections** - Connection pooling and efficient query patterns
+
+### **Code Structure**
+```
+app.py                          # Main Flask application with enhanced demo features
+├── Demo Mode Functions
+│   ├── calculate_detailed_similarity_breakdown()  # Field-by-field scoring analysis
+│   ├── generate_search_process_info()            # Search step visualization 
+│   ├── get_demo_statistics()                     # Business impact metrics
+│   └── map_db_fields_to_template_fields()       # Database-to-UI field mapping
+├── Enhanced Duplicate Detection  
+│   ├── find_duplicates_for_customer()            # Core search with performance monitoring
+│   └── Performance timing & metrics collection
+└── Demo Mode Routes
+    ├── /toggle_demo_mode                         # Quick demo toggle
+    └── Enhanced template data passing
+
+templates/                      # Enhanced UI templates
+├── base.html                  # Demo mode toggle in navigation
+├── results.html               # Detailed scoring breakdowns & process visualization  
+├── settings.html              # Demo mode configuration
+└── index.html                 # Demo statistics banner
+
+static/css/style.css           # Enhanced demo mode styling
+├── Demo Info Panels           # Expandable sections with visual indicators
+├── Performance Metrics        # Grid layouts for statistics
+├── Field Highlighting         # Color-coded match types
+└── Responsive Design          # Mobile-friendly demo features
 ```
 
 ### **Fuzzy Matching Configuration**
@@ -291,7 +358,7 @@ atlas-search-deduplication-demo/
 ├── search_index_definition.json # Atlas Search index configuration
 ├── templates/                 # Professional UI templates
 │   ├── base.html             # Common layout with fixed navigation
-│   ├── index.html            # Customer lookup interface
+│   ├── index.html            # of interface
 │   ├── results.html          # Duplicate detection results with merge UI
 │   ├── search_results.html   # Customer search results table
 │   └── browse.html           # Customer database management
@@ -463,6 +530,33 @@ DEFAULT_SEARCH_SCORE_THRESHOLD=0.0
 2. Send POST request to `/api/search` with customer data
 3. Parse JSON response for duplicate candidates
 4. Integrate results into your CRM workflow
+
+## 🎬 **Demo Mode Usage Guide**
+
+### **For Customer Presentations**
+
+1. **Enable Demo Mode** - Use navigation toggle or settings page
+2. **Show Business Impact** - Demo stats banner displays ROI metrics  
+3. **Run Search Example** - Use template customers for consistent results
+4. **Expand Technical Details** - Click sections to show Atlas Search internals
+5. **Highlight Performance** - Point out sub-second search times for millions of records
+
+### **Key Demo Talking Points**
+
+- **Scale**: "Searching 21 million customer records in 0.03 seconds"
+- **Intelligence**: "Fuzzy matching finds 'Jon Smith' when you search 'John Smyth'"
+- **Business Value**: "Eliminating duplicates saves $84,000 annually in mailing costs"
+- **Confidence**: "System categorizes matches so agents know which to trust"
+- **Performance**: "MongoDB Atlas Search processes 700,000 records per second"
+
+### **Demo Flow Suggestions**
+
+1. **Start with Overview** - Show demo stats banner with impressive numbers
+2. **Simple Search** - Use template customer to find obvious duplicates  
+3. **Show Scoring Details** - Expand breakdown to explain field-by-field matching
+4. **Performance Deep-dive** - Show search process timing and candidates examined
+5. **Business Impact** - Highlight cost savings and data quality improvements
+6. **Interactive Elements** - Let audience adjust thresholds in settings
 
 ## 📚 **Additional Resources**
 

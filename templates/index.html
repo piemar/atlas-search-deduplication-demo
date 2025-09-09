@@ -1,152 +1,832 @@
 {% extends "base.html" %}
 
-{% block title %}Customer Lookup - Duplicate Detection System{% endblock %}
+{% block title %}Customer Profile Lookup - Duplicate Detection System{% endblock %}
+
+{% block page_title %}Customer Profile Lookup{% endblock %}
 
 {% block content %}
+
+<!-- Page Header -->
 <div class="page-header">
-    <h1>Customer Profile Lookup</h1>
-    <p class="subtitle">Look up customer profiles when they call for support. System will alert you to potential duplicate records.</p>
+    <h1 class="page-title">Customer Profile Lookup</h1>
+    <p class="page-subtitle">Look up customer profiles when they call for support. System will alert you to potential duplicate records.</p>
 </div>
 
-<div class="search-container">
-    {% if templates %}
-    <div class="template-section">
-        <div class="template-header-collapsible" onclick="toggleTemplates()">
-            <h2>Quick Start - Use Template Customers</h2>
-            <span class="template-toggle" id="template-toggle">▼ Expand</span>
+<!-- Dashboard Metrics / Important Stats -->
+{% if demo_stats %}
+<div class="metrics-grid">
+    <div class="metric-card">
+        <div class="metric-icon primary">
+            <span class="material-icons">storage</span>
         </div>
-        <div class="template-content" id="template-content" style="display: none;">
-            <p class="template-description">Select from sample customers to demonstrate customer lookup scenarios:</p>
-            
-            <div class="template-grid">
-                {% for template in templates %}
-                <div class="template-card" onclick="useTemplate('{{ template._id }}', '{{ template.first_name }}', '{{ template.last_name }}', '{{ template.email }}', '{{ template.phone }}')">
-                    <div class="template-header">
-                        <span class="template-category">{{ template.category }}</span>
-                        {% if template.record_type == 'duplicate' %}
-                            <span class="template-badge duplicate">🔍 Has Duplicates</span>
-                        {% else %}
-                            <span class="template-badge original">✨ Clean Record</span>
-                        {% endif %}
+        <div class="metric-content">
+            <div class="metric-label">Total Records</div>
+            <div class="metric-value">{{ "{:,}".format(demo_stats.total_records) }}</div>
+            <div class="metric-change positive">
+                <span class="material-icons">trending_up</span>
+                {% if demo_mode %}Database ready{% else %}Active database{% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="metric-card">
+        <div class="metric-icon warning">
+            <span class="material-icons">content_copy</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Duplicate Rate</div>
+            <div class="metric-value">{{ demo_stats.duplicate_percentage }}%</div>
+            <div class="metric-change negative">
+                <span class="material-icons">trending_down</span>
+                {% if demo_mode %}Needs cleanup{% else %}Being monitored{% endif %}
+            </div>
+        </div>
+    </div>
+    
+    {% if demo_mode %}
+    <div class="metric-card">
+        <div class="metric-icon success">
+            <span class="material-icons">savings</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Annual Savings</div>
+            <div class="metric-value">${{ "{:,.0f}".format(demo_stats.estimated_annual_savings) }}</div>
+            <div class="metric-change positive">
+                <span class="material-icons">trending_up</span>
+                Cost reduction
+            </div>
+        </div>
+    </div>
+    
+    <div class="metric-card">
+        <div class="metric-icon primary">
+            <span class="material-icons">speed</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Search Speed</div>
+            <div class="metric-value">{{ demo_stats.query_performance }}</div>
+            <div class="metric-change positive">
+                <span class="material-icons">bolt</span>
+                Lightning fast
+            </div>
                     </div>
-                    <div class="template-info">
-                        <div class="template-name">{{ template.first_name }} {{ template.last_name }}</div>
-                        <div class="template-contact">{{ template.email }}</div>
-                        <div class="template-contact">{{ template.phone }}</div>
                     </div>
-                    <div class="template-description">{{ template.description }}</div>
-                    <div class="template-action">Click to simulate customer call →</div>
+    {% else %}
+    <div class="metric-card">
+        <div class="metric-icon success">
+            <span class="material-icons">schedule</span>
                 </div>
-                {% endfor %}
+        <div class="metric-content">
+            <div class="metric-label">Daily Time Saved</div>
+            <div class="metric-value">{{ "{:.1f}".format(demo_stats.daily_time_saved) }} min</div>
+            <div class="metric-change positive">
+                <span class="material-icons">trending_up</span>
+                Efficiency gain
+            </div>
+        </div>
             </div>
         
-            <div class="template-divider">
-                <span>OR</span>
+    <div class="metric-card">
+        <div class="metric-icon primary">
+            <span class="material-icons">speed</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Search Speed</div>
+            <div class="metric-value">{{ demo_stats.query_performance }}</div>
+            <div class="metric-change positive">
+                <span class="material-icons">bolt</span>
+                High performance
             </div>
         </div>
     </div>
     {% endif %}
-
-    <form method="POST" action="{{ url_for('search_customers') }}" class="search-form">
-        <div class="form-section">
-            <h2>Customer Profile Lookup</h2>
-            <p class="form-description">Enter customer information to find all matching customer records in the system.</p>
-            
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="first_name">First Name</label>
-                    <input type="text" id="first_name" name="first_name" placeholder="e.g., John" class="form-input">
-                </div>
-                
-                <div class="form-group">
-                    <label for="last_name">Last Name</label>
-                    <input type="text" id="last_name" name="last_name" placeholder="e.g., Smith" class="form-input">
-                </div>
-                
-                <div class="form-group">
-                    <label for="email">Email Address</label>
-                    <input type="email" id="email" name="email" placeholder="e.g., john.smith@email.com" class="form-input">
-                </div>
-                
-                <div class="form-group">
-                    <label for="phone">Phone Number</label>
-                    <input type="tel" id="phone" name="phone" placeholder="e.g., (555) 123-4567" class="form-input">
-                </div>
-            </div>
-            
-            <div class="form-actions">
-                <button type="submit" class="btn btn-primary">
-                    🔍 Find Matching Customers
-                </button>
-                <button type="reset" class="btn btn-secondary">
-                    Clear Form
-                </button>
-            </div>
-        </div>
-    </form>
 </div>
+{% endif %}
 
-<div class="help-section">
-    <h3>Customer Support Workflow</h3>
-    <div class="help-grid">
-        <div class="help-card">
-            <div class="help-icon">📞</div>
-            <h4>1. Customer Calls</h4>
-            <p>Customer calls for support. Enter their information as they provide it.</p>
-        </div>
-        <div class="help-card">
-            <div class="help-icon">👤</div>
-            <h4>2. Profile Lookup</h4>
-            <p>System searches customer database and identifies potential duplicate records.</p>
-        </div>
-        <div class="help-card">
-            <div class="help-icon">⚠️</div>
-            <h4>3. Duplicate Alert</h4>
-            <p>Review duplicate alerts to ensure you're working with the correct customer record.</p>
+<!-- Workflow Guide - Moved to Top -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">Customer Support Workflow</h2>
+        <p class="card-subtitle">How to use the duplicate detection system effectively</p>
+    </div>
+    <div class="card-content">
+        <div class="grid-3">
+            <div style="text-align: center; padding: 24px;">
+                <div class="metric-icon primary" style="margin: 0 auto 16px auto;">
+                    <span class="material-icons">call</span>
+                </div>
+                <h4 style="margin-bottom: 8px; font-size: 16px; font-weight: 600;">1. Customer Calls</h4>
+                <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px;">Customer calls for support. Enter their information as they provide it.</p>
+            </div>
+            
+            <div style="text-align: center; padding: 24px;">
+                <div class="metric-icon success" style="margin: 0 auto 16px auto;">
+                    <span class="material-icons">person_search</span>
+                </div>
+                <h4 style="margin-bottom: 8px; font-size: 16px; font-weight: 600;">2. Profile Lookup</h4>
+                <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px;">System searches customer database and identifies potential duplicate records.</p>
+            </div>
+            
+            <div style="text-align: center; padding: 24px;">
+                <div class="metric-icon warning" style="margin: 0 auto 16px auto;">
+                    <span class="material-icons">warning</span>
+                </div>
+                <h4 style="margin-bottom: 8px; font-size: 16px; font-weight: 600;">3. Duplicate Alert</h4>
+                <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px;">Review duplicate alerts to ensure you're working with the correct customer record.</p>
+            </div>
         </div>
     </div>
 </div>
 
-<script>
-// Template section toggle functionality
-window.toggleTemplates = function() {
-    const content = document.getElementById('template-content');
-    const toggle = document.getElementById('template-toggle');
-    
-    if (content.style.display === 'none') {
-        content.style.display = 'block';
-        toggle.textContent = '▲ Collapse';
-    } else {
-        content.style.display = 'none';
-        toggle.textContent = '▼ Expand';
-    }
-};
+<!-- Template Customer Selector -->
+{% if templates %}
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">Quick Customer Templates</h2>
+        <p class="card-subtitle">Use these pre-filled customer profiles to quickly test duplicate detection</p>
+    </div>
+    <div class="card-content">
+        <div class="grid-auto-fit">
+            {% for template in templates %}
+            <div class="card template-card" data-template="{{ loop.index0 }}" style="cursor: pointer; transition: all 0.2s;">
+                <div class="card-content">
+                    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 16px;">
+                        <div class="user-avatar">{{ template.first_name[0] if template.first_name else 'U' }}{{ template.last_name[0] if template.last_name else 'U' }}</div>
+                        <div>
+                            <h4 style="margin: 0; font-size: 16px; font-weight: 600;">{{ template.first_name or 'Unknown' }} {{ template.last_name or 'Unknown' }}</h4>
+                            <div class="confidence-badge {{ 'high' if template.record_type == 'original' else 'medium' }}" style="margin-top: 4px;">
+                                {% if template.record_type == 'original' %}Original{% else %}Duplicate{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div style="font-size: 14px; color: var(--on-surface-variant); line-height: 1.4;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                            <span class="material-icons" style="font-size: 16px;">email</span>
+                            <span class="text-truncate" title="{{ template.email or 'N/A' }}">{{ template.email or 'N/A' }}</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="material-icons" style="font-size: 16px;">phone</span>
+                            <span>{{ template.phone or 'N/A' }}</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- Hidden data for JavaScript -->
+                <script type="application/json" class="template-data">
+                {
+                    "first_name": "{{ template.first_name or '' }}",
+                    "last_name": "{{ template.last_name or '' }}",
+                    "email": "{{ template.email or '' }}",
+                    "phone": "{{ template.phone or '' }}",
+                    "address": "{{ template.address or '' }}"
+                }
+                </script>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
 
-// Template selection functionality
-window.useTemplate = function(id, firstName, lastName, email, phone) {
-    document.getElementById('first_name').value = firstName || '';
-    document.getElementById('last_name').value = lastName || '';
-    document.getElementById('email').value = email || '';
-    document.getElementById('phone').value = phone || '';
+<!-- Customer Search Form -->
+<div class="card" id="search-form-card">
+    <div class="card-header">
+        <h2 class="card-title">Search Customer Records</h2>
+        <p class="card-subtitle">Enter customer information to search for duplicates</p>
+    </div>
+    <div class="card-content">
+        <form method="POST" action="{{ url_for('search_customers') }}" id="customer-search-form">
+            <div class="grid-2">
+                <div class="form-field">
+                    <label class="form-label" for="first_name">
+                        <span class="material-icons" style="font-size: 16px;">person</span>
+                        First Name
+                    </label>
+                    <input type="text" id="first_name" name="first_name" class="form-input" placeholder="Enter first name">
+                </div>
+                
+                <div class="form-field">
+                    <label class="form-label" for="last_name">
+                        <span class="material-icons" style="font-size: 16px;">person</span>
+                        Last Name
+                    </label>
+                    <input type="text" id="last_name" name="last_name" class="form-input" placeholder="Enter last name">
+                </div>
+                </div>
+                
+            <div class="grid-2">
+                <div class="form-field">
+                    <label class="form-label" for="email">
+                        <span class="material-icons" style="font-size: 16px;">email</span>
+                        Email Address
+                    </label>
+                    <input type="email" id="email" name="email" class="form-input" placeholder="Enter email address">
+                </div>
+                
+                <div class="form-field">
+                    <label class="form-label" for="phone">
+                        <span class="material-icons" style="font-size: 16px;">phone</span>
+                        Phone Number
+                    </label>
+                    <input type="tel" id="phone" name="phone" class="form-input" placeholder="Enter phone number">
+                </div>
+            </div>
+            
+            <div class="form-field">
+                <label class="form-label" for="address">
+                    <span class="material-icons" style="font-size: 16px;">home</span>
+                    Address
+                </label>
+                <input type="text" id="address" name="address" class="form-input" placeholder="Enter address">
+            </div>
+            
+            <div class="card-actions">
+                <button type="button" onclick="clearForm()" class="btn btn-outlined">
+                    <span class="material-icons">clear</span>
+                    Clear Form
+                </button>
+                <button type="submit" class="btn btn-contained">
+                    <span class="material-icons">search</span>
+                    Search Customer
+                </button>
+            </div>
+        </form>
+        </div>
+</div>
+
+<!-- Demo Mode Query Preview -->
+{% if demo_mode %}
+<div class="card mt-3">
+    <div class="card-header collapsible-header" onclick="toggleAtlasSearchCard()" style="cursor: pointer;">
+        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <div>
+                <h2 class="card-title">
+                    <span class="material-icons" style="margin-right: 8px;">code</span>
+                    Atlas Search Query Preview
+                </h2>
+                <p class="card-subtitle">Live preview of the Atlas Search query that will be executed</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <button onclick="event.stopPropagation(); executeAtlasSearchQuery()" class="btn btn-contained" style="background: var(--success-500);" id="execute-atlas-query-btn" disabled>
+                    <span class="material-icons">play_arrow</span>
+                    Execute Query
+                </button>
+                <span class="material-icons expand-collapse-icon expanded" id="atlas-search-card-icon" style="transition: transform 0.3s ease; color: var(--on-surface-variant); font-size: 24px;">expand_less</span>
+            </div>
+        </div>
+    </div>
+    <div class="collapsible-content expanded" id="atlas-search-card-content" style="display: block;">
+        <div class="card-content">
+            <div class="alert-info" style="margin-bottom: 16px;">
+                <span class="material-icons">info</span>
+                This shows the MongoDB Atlas Search query that will be executed when you search for customers.
+            </div>
+            
+            <div style="background: var(--gray-900); color: var(--white); padding: 16px; border-radius: 8px; font-family: var(--font-family-mono); font-size: 14px; overflow-x: auto;">
+                <div style="color: var(--gray-400); margin-bottom: 8px;">// MongoDB Atlas Search Pipeline</div>
+                <div id="query-preview">
+                    <div style="color: var(--primary-300);">db.customers.aggregate([</div>
+                    <div style="margin-left: 16px; color: var(--gray-300);">
+                        {<br>
+                        &nbsp;&nbsp;<span style="color: var(--success-300);">"$search"</span>: {<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--warning-300);">"compound"</span>: {<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--error-300);">"should"</span>: [<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--gray-500);">// Dynamic queries will appear here as you type</span><br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;}<br>
+                        &nbsp;&nbsp;}<br>
+                        }
+                    </div>
+                    <div style="color: var(--primary-300);">])</div>
+                </div>
+            </div>
+            
+            <div style="margin-top: 16px; font-size: 14px; color: var(--on-surface-variant);">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                    <span class="material-icons" style="font-size: 16px; color: var(--success-500);">tune</span>
+                    <strong>Fuzzy Matching:</strong> Handles typos with up to 2 character differences
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                    <span class="material-icons" style="font-size: 16px; color: var(--primary-500);">trending_up</span>
+                    <strong>Boost Scoring:</strong> Email and phone matches get higher relevance scores
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="material-icons" style="font-size: 16px; color: var(--warning-500);">speed</span>
+                    <strong>Performance:</strong> Atlas Search index enables sub-second queries on millions of records
+                </div>
+            </div>
+            
+            <!-- Atlas Search Query Results Section -->
+            <div id="atlas-search-results" style="display: none; margin-top: 24px; border-top: 1px solid var(--gray-200); padding-top: 24px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h3 style="margin: 0; font-size: 16px; font-weight: 600; color: var(--on-surface);">
+                        Atlas Search Results
+                    </h3>
+                    <div style="display: flex; gap: 8px;">
+                        <button onclick="copyAtlasSearchResults()" class="btn btn-text">
+                            <span class="material-icons">content_copy</span>
+                            Copy JSON
+                        </button>
+                        <button onclick="downloadAtlasSearchResults()" class="btn btn-text">
+                            <span class="material-icons">download</span>
+                            Download
+                        </button>
+                    </div>
+                </div>
+                <div style="background: var(--gray-900); color: var(--gray-100); padding: 20px; border-radius: 8px; font-family: var(--font-family-mono); font-size: 14px; overflow-x: auto; max-height: 400px; overflow-y: auto;">
+                    <pre id="atlas-search-results-json"></pre>
+                </div>
+                <div id="atlas-search-results-metadata" style="margin-top: 12px; padding: 12px; background: var(--success-50); border-radius: 6px; color: var(--success-700);">
+                    <!-- Metadata will be populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+     </div>
+</div>
+{% endif %}
+
+<script>
+// Store template data for easy access
+window.templateData = [];
+{% for template in templates %}
+window.templateData.push({
+    first_name: "{{ template.first_name or '' }}",
+    last_name: "{{ template.last_name or '' }}",
+    email: "{{ template.email or '' }}",
+    phone: "{{ template.phone or '' }}",
+    address: "{{ template.address or '' }}"
+});
+{% endfor %}
+
+function clearForm() {
+    document.getElementById('first_name').value = '';
+    document.getElementById('last_name').value = '';
+    document.getElementById('email').value = '';
+    document.getElementById('phone').value = '';
+    document.getElementById('address').value = '';
+    updateQueryPreview();
+}
+
+function fillTemplate(templateIndex) {
+    if (window.templateData && window.templateData[templateIndex]) {
+        const template = window.templateData[templateIndex];
+        document.getElementById('first_name').value = template.first_name || '';
+        document.getElementById('last_name').value = template.last_name || '';
+        document.getElementById('email').value = template.email || '';
+        document.getElementById('phone').value = template.phone || '';
+        document.getElementById('address').value = template.address || '';
+        
+        // Update query preview if demo mode is on
+        updateQueryPreview();
+        
+        // Update Atlas Search button state for demo mode
+        {% if demo_mode %}
+        updateAtlasSearchButton();
+        {% endif %}
+        
+        // Smooth scroll to search form
+        document.getElementById('search-form-card').scrollIntoView({ 
+            behavior: 'smooth',
+            block: 'start'
+        });
+        
+        // Brief highlight effect
+        const formCard = document.getElementById('search-form-card');
+        formCard.style.background = 'var(--primary-50)';
+        setTimeout(() => {
+            formCard.style.background = '';
+        }, 2000);
+    }
+}
+
+function updateQueryPreview() {
+    {% if demo_mode %}
+    const firstName = document.getElementById('first_name').value.trim();
+    const lastName = document.getElementById('last_name').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const address = document.getElementById('address').value.trim();
     
-    // Auto-collapse templates after selection
-    const content = document.getElementById('template-content');
-    const toggle = document.getElementById('template-toggle');
-    content.style.display = 'none';
-    toggle.textContent = '▼ Expand';
+    const preview = document.getElementById('query-preview');
+    if (!preview) return;
     
-    // Scroll to form
-    document.querySelector('.search-form').scrollIntoView({ 
-        behavior: 'smooth', 
-        block: 'start' 
+    let queries = [];
+    
+    if (firstName) {
+        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${firstName}", <span style="color: var(--warning-300);">"path"</span>: "FirstName", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
+    }
+    
+    if (lastName) {
+        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${lastName}", <span style="color: var(--warning-300);">"path"</span>: "LastName", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
+    }
+    
+    if (email) {
+        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${email}", <span style="color: var(--warning-300);">"path"</span>: "Email", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 3 } } } }`);
+    }
+    
+    if (phone) {
+        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${phone}", <span style="color: var(--warning-300);">"path"</span>: "Phone", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 2 } } } }`);
+    }
+    
+    if (address) {
+        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${address}", <span style="color: var(--warning-300);">"path"</span>: "FormattedPostalAddressDescription", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
+    }
+    
+    if (queries.length === 0) {
+        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--gray-500);">// Enter customer information to see the query</span>`);
+    }
+    
+    preview.innerHTML = `
+        <div style="color: var(--primary-300);">db.customers.aggregate([</div>
+        <div style="margin-left: 16px; color: var(--gray-300);">
+            {<br>
+            &nbsp;&nbsp;<span style="color: var(--success-300);">"$search"</span>: {<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--warning-300);">"compound"</span>: {<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--error-300);">"should"</span>: [<br>
+            ${queries.join(',<br>')}<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;}<br>
+            &nbsp;&nbsp;}<br>
+            }
+        </div>
+        <div style="color: var(--primary-300);">])</div>
+    `;
+    {% endif %}
+}
+
+// Add event listeners when the page loads
+document.addEventListener('DOMContentLoaded', function() {
+    // Template card click handlers
+    const templateCards = document.querySelectorAll('.template-card');
+    templateCards.forEach((card, index) => {
+        card.addEventListener('click', function() {
+            fillTemplate(index);
+        });
+        
+        // Hover effects
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-4px)';
+            this.style.boxShadow = 'var(--elevation-8)';
+        });
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+            this.style.boxShadow = 'var(--elevation-2)';
+        });
     });
     
-    // Highlight the form briefly
-    const form = document.querySelector('.search-form');
-    form.style.background = '#f0f8ff';
+     // Form input listeners for query preview
+     {% if demo_mode %}
+     const formInputs = ['first_name', 'last_name', 'email', 'phone', 'address'];
+     formInputs.forEach(inputId => {
+         const input = document.getElementById(inputId);
+         if (input) {
+             input.addEventListener('input', function() {
+                 updateQueryPreview();
+                 updateAtlasSearchButton();
+             });
+         }
+     });
+     
+     // Initial query preview update
+     updateQueryPreview();
+     updateAtlasSearchButton();
+     {% endif %}
+});
+
+// Atlas Search Card Toggle Function
+{% if demo_mode %}
+function toggleAtlasSearchCard() {
+    const content = document.getElementById('atlas-search-card-content');
+    const icon = document.getElementById('atlas-search-card-icon');
+    
+    if (content && icon) {
+        if (content.classList.contains('expanded')) {
+            // Collapse
+            content.classList.remove('expanded');
+            icon.classList.remove('expanded');
+            icon.textContent = 'expand_more';
+            content.style.display = 'none';
+        } else {
+            // Expand
+            content.style.display = 'block';
+            icon.textContent = 'expand_less';
+            // Small delay to allow display to take effect before animation
+            setTimeout(() => {
+                content.classList.add('expanded');
+                icon.classList.add('expanded');
+            }, 10);
+        }
+    }
+}
+{% endif %}
+
+// Atlas Search Query Execution Functions
+{% if demo_mode %}
+let currentAtlasSearchData = null;
+let atlasSearchResultsData = null;
+
+// JSON syntax highlighting function
+function syntaxHighlight(json) {
+    json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+        var cls = 'number';
+        if (/^"/.test(match)) {
+            if (/:$/.test(match)) {
+                cls = 'key';
+    } else {
+                cls = 'string';
+            }
+        } else if (/true|false/.test(match)) {
+            cls = 'boolean';
+        } else if (/null/.test(match)) {
+            cls = 'null';
+        }
+        return '<span class="json-' + cls + '">' + match + '</span>';
+    });
+}
+
+function updateAtlasSearchButton() {
+    // Get form values to determine if we have search criteria
+    const searchCriteria = {
+        FirstName: document.getElementById('first_name').value.trim(),
+        LastName: document.getElementById('last_name').value.trim(),
+        Email: document.getElementById('email').value.trim(),
+        Phone: document.getElementById('phone').value.trim(),
+        FormattedPostalAddressDescription: document.getElementById('address').value.trim()
+    };
+    
+    // Filter out empty values
+    const filteredCriteria = {};
+    Object.keys(searchCriteria).forEach(key => {
+        if (searchCriteria[key]) {
+            filteredCriteria[key] = searchCriteria[key];
+        }
+    });
+    
+    const executeBtn = document.getElementById('execute-atlas-query-btn');
+    const hasSearchCriteria = Object.keys(filteredCriteria).length > 0;
+    
+    if (!executeBtn) {
+        return;
+    }
+    
+    if (hasSearchCriteria) {
+        executeBtn.disabled = false;
+        
+        // Build Atlas Search aggregation pipeline
+        const shouldConditions = [];
+        
+        Object.keys(filteredCriteria).forEach(field => {
+            const value = filteredCriteria[field];
+            
+            if (field === 'FirstName' || field === 'LastName') {
+                // Fuzzy text search for names
+                shouldConditions.push({
+                    "text": {
+                        "query": value,
+                        "path": field,
+                        "fuzzy": {"maxEdits": 2}
+                    }
+                });
+            } else if (field === 'Email') {
+                // Exact match with boost for email
+                shouldConditions.push({
+                    "text": {
+                        "query": value,
+                        "path": field,
+                        "score": {"boost": {"value": 3} }
+                    }
+                });
+            } else if (field === 'Phone') {
+                // Exact match with boost for phone
+                shouldConditions.push({
+                    "text": {
+                        "query": value,
+                        "path": field,
+                        "score": {"boost": {"value": 3} }
+                    }
+                });
+            } else if (field === 'FormattedPostalAddressDescription') {
+                // Fuzzy text search for address
+                shouldConditions.push({
+                    "text": {
+                        "query": value,
+                        "path": field,
+                        "fuzzy": {"maxEdits": 1}
+                    }
+                });
+            }
+        });
+        
+        // Store current Atlas Search pipeline for execution
+        currentAtlasSearchData = {
+            pipeline: [
+                {
+                    "$search": {
+                        "compound": {
+                            "should": shouldConditions,
+                            "minimumShouldMatch": 1
+                        }
+                    }
+                },
+                {
+                    "$addFields": {
+                        "search_score": {"$meta": "searchScore"}
+                    }
+                },
+                {"$limit": 10},
+                {"$sort": {"search_score": -1} }
+            ],
+            searchCriteria: filteredCriteria
+        };
+        
+    } else {
+        executeBtn.disabled = true;
+        currentAtlasSearchData = null;
+    }
+}
+
+function executeAtlasSearchQuery() {
+    if (!currentAtlasSearchData) {
+        alert('Please enter search criteria first');
+        return;
+    }
+    
+    // Show loading state
+    const button = document.getElementById('execute-atlas-query-btn');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<span class="material-icons">hourglass_empty</span> Executing...';
+    button.disabled = true;
+    
+    // Execute the Atlas Search aggregation pipeline
+    fetch('/api/execute-query', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            type: 'aggregate',
+            pipeline: currentAtlasSearchData.pipeline
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        // Restore button state
+        button.innerHTML = originalText;
+        button.disabled = false;
+        
+        if (data.success) {
+            // Store results for copy/download
+            atlasSearchResultsData = data.results;
+            
+            // Display results
+            const resultsDiv = document.getElementById('atlas-search-results');
+            const resultsJson = document.getElementById('atlas-search-results-json');
+            const resultsMetadata = document.getElementById('atlas-search-results-metadata');
+            
+            resultsJson.innerHTML = syntaxHighlight(JSON.stringify(data.results, null, 2));
+            resultsMetadata.innerHTML = `
+                <div style="display: flex; gap: 20px; align-items: center;">
+                    <div><strong>Execution Time:</strong> ${data.metadata.execution_time}s</div>
+                    <div><strong>Results Count:</strong> ${data.metadata.result_count}</div>
+                    <div><strong>Executed:</strong> ${data.metadata.timestamp}</div>
+                    <div><strong>Query Type:</strong> Atlas Search Aggregation</div>
+                </div>
+            `;
+            
+            resultsDiv.style.display = 'block';
+            
+            // Scroll to results
+            resultsDiv.scrollIntoView({ behavior: 'smooth' });
+        } else {
+            alert('Error executing Atlas Search query: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        // Restore button state
+        button.innerHTML = originalText;
+        button.disabled = false;
+        
+        console.error('Error executing Atlas Search query:', error);
+        alert('Network error: ' + error.message);
+    });
+}
+
+function copyAtlasSearchResults() {
+    if (atlasSearchResultsData) {
+        const jsonString = JSON.stringify(atlasSearchResultsData, null, 2);
+        navigator.clipboard.writeText(jsonString).then(() => {
+            // Show success feedback
+            const button = document.querySelector('button[onclick="copyAtlasSearchResults()"]');
+            const originalText = button.innerHTML;
+            button.innerHTML = '<span class="material-icons">check</span> Copied!';
+            button.style.background = 'var(--success-500)';
+            button.style.color = 'white';
+            
     setTimeout(() => {
-        form.style.background = '';
+                button.innerHTML = originalText;
+                button.style.background = '';
+                button.style.color = '';
     }, 2000);
-};
+        }).catch(err => {
+            console.error('Could not copy Atlas Search results: ', err);
+            alert('Failed to copy to clipboard');
+        });
+    } else {
+        alert('No results to copy. Execute the Atlas Search query first.');
+    }
+}
+
+function downloadAtlasSearchResults() {
+    if (atlasSearchResultsData) {
+        const jsonString = JSON.stringify(atlasSearchResultsData, null, 2);
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'atlas_search_results.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    } else {
+        alert('No results to download. Execute the Atlas Search query first.');
+    }
+}
+{% endif %}
 </script>
+
+<!-- JSON Syntax Highlighting Styles -->
+{% if demo_mode %}
+<style>
+/* JSON Syntax Highlighting */
+.json-string {
+    color: #22c55e; /* Green */
+}
+
+.json-number {
+    color: #3b82f6; /* Blue */
+}
+
+.json-boolean {
+    color: #f59e0b; /* Amber */
+    font-weight: bold;
+}
+
+.json-null {
+    color: #ef4444; /* Red */
+    font-weight: bold;
+}
+
+.json-key {
+    color: #8b5cf6; /* Purple */
+    font-weight: 600;
+}
+
+/* Make the JSON display more readable */
+#atlas-search-results-json {
+    line-height: 1.6;
+}
+
+/* Collapsible Card Styles */
+.collapsible-header {
+    transition: background-color 0.2s ease;
+    border-radius: 8px 8px 0 0;
+}
+
+.collapsible-header:hover {
+    background-color: var(--gray-50);
+}
+
+.collapsible-content {
+    transition: max-height 0.3s ease, opacity 0.3s ease;
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+}
+
+.collapsible-content.expanded {
+    max-height: 2000px;
+    opacity: 1;
+}
+
+.expand-collapse-icon {
+    transition: transform 0.3s ease;
+}
+
+.expand-collapse-icon.expanded {
+    transform: rotate(180deg);
+}
+
+/* Improve visual feedback for collapsible headers */
+.collapsible-header {
+    user-select: none;
+}
+
+.collapsible-header:active {
+    background-color: var(--gray-100);
+}
+</style>
+{% endif %}
+
 {% endblock %}

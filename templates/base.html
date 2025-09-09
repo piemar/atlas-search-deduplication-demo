@@ -5,44 +5,101 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Customer Duplicate Detection System{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
 <body>
-    <nav class="navbar">
-        <div class="nav-container">
-            <div class="nav-brand">
-                <h1>👥 Customer Support System</h1>
+    <div class="dashboard-container">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <a href="{{ url_for('index') }}" class="sidebar-logo">
+                    <span class="material-icons">search</span>
+                    Customer 360
+                </a>
             </div>
-            <div class="nav-links">
-                <a href="{{ url_for('index') }}" class="nav-link">Customer Lookup</a>
-                <a href="{{ url_for('customer_management') }}" class="nav-link">Customer Management</a>
-                <a href="{{ url_for('browse_consumers') }}" class="nav-link">Duplicate Management</a>
-                <a href="{{ url_for('settings') }}" class="nav-link">Settings</a>
+            
+            <div class="sidebar-nav">
+                <ul>
+                    <li class="sidebar-nav-item">
+                        <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' else '' }}">
+                            <span class="material-icons">person_search</span>
+                            Customer Profile Lookup
+                        </a>
+                    </li>
+                    <li class="sidebar-nav-item">
+                        <a href="{{ url_for('customer_management') }}" class="{{ 'active' if request.endpoint == 'customer_management' else '' }}">
+                            <span class="material-icons">person_add</span>
+                            Customer Management
+                        </a>
+                    </li>
+                    <li class="sidebar-nav-item">
+                        <a href="{{ url_for('browse_consumers') }}" class="{{ 'active' if request.endpoint == 'browse_consumers' else '' }}">
+                            <span class="material-icons">content_copy</span>
+                            Duplicate Management
+                        </a>
+                    </li>
+                    <li class="sidebar-nav-item">
+                        <a href="{{ url_for('settings') }}" class="{{ 'active' if request.endpoint == 'settings' else '' }}">
+                            <span class="material-icons">settings</span>
+                            Settings
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Top Header -->
+            <header class="dashboard-header">
+                <h1 class="header-title">{% block page_title %}Customer Support System{% endblock %}</h1>
+                
+                <div class="header-actions">
+                    <!-- Demo Mode Toggle -->
+                    <div class="demo-mode-toggle">
+                        <form method="POST" action="{{ url_for('toggle_demo_mode') }}" style="display: inline;">
+                            <div class="demo-toggle-switch {{ 'active' if session.get('settings', {}).get('demo_mode', False) else '' }}" 
+                                 onclick="this.closest('form').submit()">
+                                <div class="demo-toggle-thumb"></div>
+                            </div>
+                        </form>
+                        <span class="demo-toggle-label">Demo Mode</span>
+                    </div>
+                    
+                    <div class="user-profile">
+                        <div class="user-avatar">AD</div>
+                        <span class="user-name">Admin User</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <div class="content-area">
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="flash-messages">
+                            {% for category, message in messages %}
+                                <div class="flash-message flash-{{ category }}">
+                                    <span class="material-icons">
+                                        {% if category == 'success' %}check_circle
+                                        {% elif category == 'error' %}error
+                                        {% elif category == 'warning' %}warning
+                                        {% else %}info
+                                        {% endif %}
+                                    </span>
+                                    {{ message }}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
             </div>
         </div>
-    </nav>
-
-    <main class="main-content">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="flash-messages">
-                    {% for category, message in messages %}
-                        <div class="flash-message flash-{{ category }}">
-                            {{ message }}
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
-
-        {% block content %}{% endblock %}
-    </main>
-
-    <footer class="footer">
-        <p>&copy; 2024 Customer Support System - Powered by MongoDB Atlas Search</p>
-    </footer>
+    </div>
 
     <script>
         // Auto-hide flash messages after 5 seconds
@@ -56,6 +113,20 @@
                     }, 300);
                 }, 5000);
             });
+        });
+
+        // Mobile sidebar toggle
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('open');
+        }
+
+        // Demo mode toggle functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const demoToggle = document.querySelector('.demo-toggle-switch');
+            if (demoToggle) {
+                demoToggle.style.cursor = 'pointer';
+            }
         });
     </script>
 </body>

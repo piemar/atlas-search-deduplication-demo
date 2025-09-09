@@ -5,6 +5,16 @@ from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError
 from dotenv import load_dotenv
 
+# Import ObjectId with fallback handling
+try:
+    from bson import ObjectId
+except ImportError:
+    try:
+        from bson.objectid import ObjectId
+    except ImportError:
+        # Fallback for environments where bson is not available
+        ObjectId = None
+
 # Load environment variables
 load_dotenv()
 
@@ -17,7 +27,8 @@ DEFAULT_SETTINGS = {
     'search_score_threshold': 0.0,  # Minimum Atlas Search score
     'high_confidence_threshold': 70,  # High confidence similarity %
     'medium_confidence_threshold': 40,  # Medium confidence similarity %
-    'max_results': 10  # Maximum duplicate results to show
+    'max_results': 10,  # Maximum duplicate results to show
+    'demo_mode': False  # Enable demo mode with detailed explanations
 }
 
 def get_settings():
@@ -55,6 +66,375 @@ client = None
 db = None
 collection = None
 
+def test_database_connection():
+    """
+    Test database connection and Atlas Search index availability.
+    Returns tuple (success, message)
+    """
+    try:
+        if collection is None:
+            return False, "Database collection not initialized"
+        
+        # Test basic connection
+        count = collection.estimated_document_count()
+        logger.info(f"Database connection test: Found {count} documents")
+        
+        # Test Atlas Search by running a simple search
+        test_pipeline = [
+            {
+                "$search": {
+                    "compound": {
+                        "should": [
+                            {
+                                "text": {
+                                    "query": "test",
+                                    "path": "FirstName"
+                                }
+                            }
+                        ],
+                        "minimumShouldMatch": 1
+                    }
+                }
+            },
+            {"$limit": 1}
+        ]
+        
+        # Try to run the search pipeline
+        list(collection.aggregate(test_pipeline))
+        return True, f"Database and Atlas Search working. Found {count} records."
+        
+    except Exception as e:
+        error_msg = str(e)
+        logger.error(f"Database connection test failed: {e}")
+        
+        if "index not found" in error_msg.lower() or "unknown index" in error_msg.lower():
+            return False, "Atlas Search index not found. Please create the search index using search_index_definition.json"
+        elif "timeout" in error_msg.lower():
+            return False, "Database connection timeout. Please check your MongoDB URI."
+        elif "unauthorized" in error_msg.lower() or "authentication" in error_msg.lower():
+            return False, "Database authentication failed. Please check your credentials."
+        else:
+            return False, f"Database error: {error_msg}"
+
+def validate_object_id(object_id_string):
+    """
+    Validate and convert a string to ObjectId if possible.
+    Returns ObjectId or None if conversion fails.
+    """
+    if not ObjectId:
+        logger.error("ObjectId not available - bson package may not be installed")
+        return None
+    
+    if not object_id_string:
+        return None
+    
+    try:
+        return ObjectId(object_id_string)
+    except Exception as e:
+        logger.error(f"Invalid ObjectId format: {object_id_string} - {e}")
+        return None
+
+def map_db_fields_to_template_fields(db_record):
+    """
+    Map database field names (capitalized) to template field names (lowercase) for display.
+    This allows the backend to use the correct database field names while keeping
+    templates readable with standard web conventions.
+    Also handles ObjectId conversion for JSON serialization.
+    """
+    if not db_record:
+        return db_record
+    
+    # Create a copy to avoid modifying the original
+    mapped_record = db_record.copy() if isinstance(db_record, dict) else db_record
+    
+    # Convert ObjectId to string for JSON serialization
+    if '_id' in mapped_record and ObjectId and isinstance(mapped_record['_id'], ObjectId):
+        mapped_record['_id'] = str(mapped_record['_id'])
+    
+    # Field mapping: database_field -> template_field
+    field_mappings = {
+        'FirstName': 'first_name',
+        'LastName': 'last_name', 
+        'Email': 'email',
+        'Phone': 'phone',
+        'FormattedPostalAddressDescription': 'address'
+    }
+    
+    # Apply mappings
+    for db_field, template_field in field_mappings.items():
+        if db_field in mapped_record:
+            mapped_record[template_field] = mapped_record[db_field]
+    
+    # Also handle nested ObjectIds (in case of embedded documents)
+    def convert_objectids_to_strings(obj):
+        if isinstance(obj, dict):
+            for key, value in obj.items():
+                if ObjectId and isinstance(value, ObjectId):
+                    obj[key] = str(value)
+                elif isinstance(value, (dict, list)):
+                    convert_objectids_to_strings(value)
+        elif isinstance(obj, list):
+            for item in obj:
+                convert_objectids_to_strings(item)
+    
+    convert_objectids_to_strings(mapped_record)
+    
+    return mapped_record
+
+def calculate_detailed_similarity_breakdown(doc1, doc2):
+    """
+    Calculate detailed similarity breakdown for demo mode.
+    Returns a dictionary with field names as keys and score details as values.
+    This structure matches what the template expects for iteration.
+    """
+    # First Name Analysis (40 points max)
+    first_name_1 = doc1.get("FirstName", "").lower().strip()
+    first_name_2 = doc2.get("FirstName", "").lower().strip()
+    first_name_score = 0
+    first_name_explanation = "No first name data"
+    
+    if first_name_1 and first_name_2:
+        if first_name_1 == first_name_2:
+            first_name_score = 40
+            first_name_explanation = "Exact match"
+        elif first_name_1 in first_name_2 or first_name_2 in first_name_1:
+            first_name_score = 20
+            first_name_explanation = "Partial match (likely nickname or typo)"
+        else:
+            first_name_score = 0
+            first_name_explanation = "No match"
+    
+    # Last Name Analysis (40 points max)
+    last_name_1 = doc1.get("LastName", "").lower().strip()
+    last_name_2 = doc2.get("LastName", "").lower().strip()
+    last_name_score = 0
+    last_name_explanation = "No last name data"
+    
+    if last_name_1 and last_name_2:
+        if last_name_1 == last_name_2:
+            last_name_score = 40
+            last_name_explanation = "Exact match"
+        elif last_name_1 in last_name_2 or last_name_2 in last_name_1:
+            last_name_score = 20
+            last_name_explanation = "Partial match (likely spelling variation)"
+        else:
+            last_name_score = 0
+            last_name_explanation = "No match"
+    
+    # Email Analysis (60 points max - highest weight)
+    email_1 = doc1.get("Email", "").lower().strip()
+    email_2 = doc2.get("Email", "").lower().strip()
+    email_score = 0
+    email_explanation = "No email data"
+    
+    if email_1 and email_2:
+        if email_1 == email_2:
+            email_score = 60
+            email_explanation = "Exact email match (strongest identifier)"
+        else:
+            try:
+                username_1 = email_1.split("@")[0]
+                username_2 = email_2.split("@")[0]
+                if username_1 == username_2:
+                    email_score = 30
+                    email_explanation = "Same username, different domain"
+                else:
+                    email_score = 0
+                    email_explanation = "Different email addresses"
+            except (IndexError, AttributeError):
+                email_score = 0
+                email_explanation = "Malformed email addresses"
+    
+    # Phone Analysis (20 points max)
+    phone_1 = ''.join(filter(str.isdigit, doc1.get("Phone", "")))
+    phone_2 = ''.join(filter(str.isdigit, doc2.get("Phone", "")))
+    phone_score = 0
+    phone_explanation = "No phone data"
+    
+    if phone_1 and phone_2:
+        if phone_1 == phone_2:
+            phone_score = 20
+            phone_explanation = "Phone numbers match (normalized)"
+        else:
+            phone_score = 0
+            phone_explanation = "Different phone numbers"
+    
+    # Return structure that matches template expectations
+    # Template expects: {% for field, score in duplicate.demo_breakdown.items() %}
+    return {
+        'first_name': {
+            'score': first_name_score,
+            'max_score': 40,
+            'explanation': first_name_explanation,
+            'value1': doc1.get("FirstName", "N/A"),
+            'value2': doc2.get("FirstName", "N/A"),
+            'match_type': 'exact' if first_name_score == 40 else ('partial' if first_name_score > 0 else 'none')
+        },
+        'last_name': {
+            'score': last_name_score,
+            'max_score': 40,
+            'explanation': last_name_explanation,
+            'value1': doc1.get("LastName", "N/A"),
+            'value2': doc2.get("LastName", "N/A"),
+            'match_type': 'exact' if last_name_score == 40 else ('partial' if last_name_score > 0 else 'none')
+        },
+        'email': {
+            'score': email_score,
+            'max_score': 60,
+            'explanation': email_explanation,
+            'value1': doc1.get("Email", "N/A"),
+            'value2': doc2.get("Email", "N/A"),
+            'match_type': 'exact' if email_score == 60 else ('partial' if email_score > 0 else 'none')
+        },
+        'phone': {
+            'score': phone_score,
+            'max_score': 20,
+            'explanation': phone_explanation,
+            'value1': doc1.get("Phone", "N/A"),
+            'value2': doc2.get("Phone", "N/A"),
+            'match_type': 'exact' if phone_score == 20 else 'none'
+        }
+    }
+
+def generate_search_process_info(customer_data, results, search_time=0, total_candidates=0):
+    """
+    Generate detailed information about the search process for demo mode.
+    """
+    settings = get_settings()
+    
+    process_info = {
+        'search_time': search_time,
+        'total_candidates': total_candidates,
+        'final_results': len(results),
+        'threshold_applied': settings['similarity_threshold'],
+        'search_fields': [],
+        'fuzzy_settings': {
+            'first_name_max_edits': 2,
+            'last_name_max_edits': 2,
+            'email_max_edits': 1,
+            'phone_max_edits': 1
+        },
+        'boost_weights': {
+            'email': 5,
+            'first_name': 3,
+            'last_name': 3,
+            'phone': 2
+        },
+        'steps': [
+            {
+                'step': 1,
+                'description': 'Atlas Search Query Execution',
+                'details': f'Searched collection with compound query and fuzzy matching',
+                'time': f'{search_time:.3f}s',
+                'result': f'{total_candidates} initial candidates found'
+            },
+            {
+                'step': 2,
+                'description': 'Similarity Score Calculation',
+                'details': 'Applied weighted scoring algorithm to each candidate',
+                'time': 'Real-time',
+                'result': f'{len(results)} matches above {settings["similarity_threshold"]} points threshold'
+            },
+            {
+                'step': 3,
+                'description': 'Confidence Level Assignment',
+                'details': 'Categorized results by confidence levels for business decisions',
+                'time': 'Instant',
+                'result': f'Results sorted by similarity score (highest first)'
+            }
+        ]
+    }
+    
+    # Identify which fields were searched
+    for field in ['FirstName', 'LastName', 'Email', 'Phone']:
+        if customer_data.get(field):
+            process_info['search_fields'].append({
+                'field': field,
+                'value': customer_data[field],
+                'boost': process_info['boost_weights'].get(field.lower(), 1),
+                'fuzzy_edits': process_info['fuzzy_settings'].get(f"{field.lower()}_max_edits", 1)
+            })
+    
+    return process_info
+
+def get_basic_statistics():
+    """
+    Get basic statistics for homepage display (always available).
+    """
+    if collection is None:
+        return {}
+    
+    try:
+        stats = {
+            'total_records': collection.estimated_document_count(),
+            'original_records': collection.count_documents({"record_type": "original"}),
+            'duplicate_records': collection.count_documents({"record_type": "duplicate"}),
+        }
+        
+        # Calculate duplicate percentage
+        duplicate_percentage = (stats['duplicate_records'] / stats['total_records']) * 100 if stats['total_records'] > 0 else 0
+        stats['duplicate_percentage'] = round(duplicate_percentage, 1)
+        
+        # Estimated time savings per search (5 seconds manual search saved)
+        stats['searches_per_day'] = 50  # Assumed average
+        stats['time_saved_per_search'] = 5  # seconds
+        stats['daily_time_saved'] = (stats['searches_per_day'] * stats['time_saved_per_search']) / 60  # minutes
+        
+        # Basic performance indicator
+        stats['query_performance'] = "<50ms"
+        
+        return stats
+        
+    except Exception as e:
+        logger.error(f"Failed to get basic statistics: {e}")
+        return {
+            'total_records': 0,
+            'original_records': 0,
+            'duplicate_records': 0,
+            'duplicate_percentage': 0,
+            'searches_per_day': 50,
+            'time_saved_per_search': 5,
+            'daily_time_saved': 4.2,
+            'query_performance': "<50ms"
+        }
+
+def get_demo_statistics():
+    """
+    Get enhanced statistics for demo mode including performance metrics.
+    """
+    if collection is None:
+        return {}
+    
+    try:
+        import time
+        start_time = time.time()
+        
+        stats = {
+            'total_records': collection.estimated_document_count(),
+            'original_records': collection.count_documents({"record_type": "original"}),
+            'duplicate_records': collection.count_documents({"record_type": "duplicate"}),
+        }
+        
+        query_time = time.time() - start_time
+        
+        # Calculate business impact metrics
+        duplicate_percentage = (stats['duplicate_records'] / stats['total_records']) * 100 if stats['total_records'] > 0 else 0
+        estimated_cost_per_duplicate = 2.50  # Estimated cost per duplicate record (mailings, data storage, etc.)
+        estimated_annual_savings = stats['duplicate_records'] * estimated_cost_per_duplicate * 12
+        
+        stats.update({
+            'duplicate_percentage': round(duplicate_percentage, 1),
+            'estimated_annual_savings': estimated_annual_savings,
+            'data_quality_score': round(100 - duplicate_percentage, 1),
+            'query_performance': f'{query_time:.3f}s',
+            'search_capability': f"~{stats['total_records']:,} records/second" if query_time > 0 else "Instant"
+        })
+        
+        return stats
+    except Exception as e:
+        logger.error(f"Failed to get demo statistics: {e}")
+        return {}
+
 def init_db():
     """Initialize MongoDB connection"""
     global client, db, collection
@@ -68,7 +448,7 @@ def init_db():
         collection = db[COLLECTION_NAME]
         
         # Check if collection has data
-        doc_count = collection.count_documents({})
+        doc_count = collection.estimated_document_count({})
         if doc_count == 0:
             logger.warning(f"Collection '{COLLECTION_NAME}' is empty. Please run data_generator.py first.")
         else:
@@ -112,8 +492,8 @@ def calculate_similarity_score(doc1, doc2):
     
     # First Name Matching (40 points max)
     # Exact match gets full points, partial match gets half points
-    first_name_1 = doc1.get("first_name", "").lower().strip()
-    first_name_2 = doc2.get("first_name", "").lower().strip()
+    first_name_1 = doc1.get("FirstName", "").lower().strip()
+    first_name_2 = doc2.get("FirstName", "").lower().strip()
     if first_name_1 and first_name_2:
         if first_name_1 == first_name_2:
             score += 40  # Exact first name match
@@ -122,8 +502,8 @@ def calculate_similarity_score(doc1, doc2):
         
     # Last Name Matching (40 points max)
     # Last names are critical for person identification
-    last_name_1 = doc1.get("last_name", "").lower().strip()
-    last_name_2 = doc2.get("last_name", "").lower().strip()
+    last_name_1 = doc1.get("LastName", "").lower().strip()
+    last_name_2 = doc2.get("LastName", "").lower().strip()
     if last_name_1 and last_name_2:
         if last_name_1 == last_name_2:
             score += 40  # Exact last name match
@@ -132,8 +512,8 @@ def calculate_similarity_score(doc1, doc2):
     
     # Email Matching (60 points max - highest weight)
     # Email addresses are typically unique identifiers
-    email_1 = doc1.get("email", "").lower().strip()
-    email_2 = doc2.get("email", "").lower().strip()
+    email_1 = doc1.get("Email", "").lower().strip()
+    email_2 = doc2.get("Email", "").lower().strip()
     if email_1 and email_2:
         if email_1 == email_2:
             score += 60  # Exact email match (strongest indicator)
@@ -149,8 +529,8 @@ def calculate_similarity_score(doc1, doc2):
     
     # Phone Number Matching (20 points max)
     # Normalize phone numbers by extracting only digits for comparison
-    phone_1 = ''.join(filter(str.isdigit, doc1.get("phone", "")))
-    phone_2 = ''.join(filter(str.isdigit, doc2.get("phone", "")))
+    phone_1 = ''.join(filter(str.isdigit, doc1.get("Phone", "")))
+    phone_2 = ''.join(filter(str.isdigit, doc2.get("Phone", "")))
     if phone_1 and phone_2 and phone_1 == phone_2:
         score += 20  # Normalized phone numbers match
     
@@ -228,20 +608,20 @@ def find_matching_customers(search_criteria, limit=100):
         query_conditions = []
         
         for field, value in search_criteria.items():
-            if field in ['first_name', 'last_name']:
+            if field in ['FirstName', 'LastName']:
                 # Case-insensitive partial match for names
                 query_conditions.append({
                     field: {"$regex": f".*{value}.*", "$options": "i"}
                 })
-            elif field == 'email':
+            elif field == 'Email':
                 # Case-insensitive exact match for email
                 query_conditions.append({
                     field: {"$regex": f"^{value}$", "$options": "i"}
                 })
-            elif field == 'phone':
+            elif field == 'Phone':
                 # Exact match for phone (could be enhanced for formatting)
                 query_conditions.append({field: value})
-            elif field == 'address':
+            elif field == 'FormattedPostalAddressDescription':
                 # Case-insensitive partial match for address
                 query_conditions.append({
                     field: {"$regex": f".*{value}.*", "$options": "i"}
@@ -264,13 +644,13 @@ def find_matching_customers(search_criteria, limit=100):
             result['matched_fields'] = []
             for field, value in search_criteria.items():
                 if field in result and result[field]:
-                    if field in ['first_name', 'last_name', 'address']:
+                    if field in ['FirstName', 'LastName', 'FormattedPostalAddressDescription']:
                         if value.lower() in result[field].lower():
                             result['matched_fields'].append(field)
-                    elif field == 'email':
+                    elif field == 'Email':
                         if value.lower() == result[field].lower():
                             result['matched_fields'].append(field)
-                    elif field == 'phone':
+                    elif field == 'Phone':
                         if value == result[field]:
                             result['matched_fields'].append(field)
         
@@ -285,108 +665,91 @@ def find_matching_customers(search_criteria, limit=100):
 
 def find_duplicates_for_customer(customer_data, limit=None):
     """
-    Find potential duplicate customer records using MongoDB Atlas Search.
+    Find potential duplicate customer records using MongoDB Atlas Search with performance monitoring.
+    
+    Enhanced for demo mode with detailed timing, process visualization, and scoring breakdowns.
     
     This function implements a sophisticated duplicate detection algorithm that combines:
     1. Atlas Search fuzzy text matching with configurable edit distances
     2. Weighted field scoring based on business importance 
-    3. Custom similarity calculation for fine-grained matching
-    4. Configurable confidence thresholds for business rules
-    
-    Atlas Search Query Strategy:
-    - Uses compound queries with "should" conditions for flexible matching
-    - Applies fuzzy matching with field-specific edit distance limits
-    - Implements boost scoring to weight fields by importance:
-      * Email: 5x boost (strongest unique identifier)
-      * Names: 3x boost (important but can have variations)
-      * Phone: 2x boost (reliable but can change)
+    3. Custom similarity calculation with detailed breakdowns
+    4. Performance monitoring for demo transparency
     
     Args:
-        customer_data (dict): Customer record containing searchable fields:
-            - first_name (str): Customer's first name
-            - last_name (str): Customer's last name  
-            - email (str): Email address
-            - phone (str): Phone number (any format)
-            - _id (optional): Existing customer ID to exclude from results
-            
-        limit (int, optional): Maximum number of duplicates to return.
-                              Defaults to max_results setting.
+        customer_data (dict): Customer record with FirstName, LastName, Email, Phone fields
+        limit (int, optional): Maximum duplicates to return (defaults to max_results setting)
     
     Returns:
-        list[dict]: List of potential duplicate records, each containing:
-            - All original customer fields
-            - similarity_score (int): 0-160 point custom similarity score
-            - search_score (float): Atlas Search relevance score
-            - confidence (dict): Confidence level assessment with:
-                * level (str): "High Confidence", "Possible Match", "Worth Reviewing"
-                * class (str): CSS class for UI styling
-                * icon (str): Emoji icon for visual identification
-                * description (str): Human-readable explanation
-    
-    Example:
-        >>> customer = {
-        ...     "first_name": "John",
-        ...     "last_name": "Smith", 
-        ...     "email": "john.smith@company.com"
-        ... }
-        >>> duplicates = find_duplicates_for_customer(customer)
-        >>> for dup in duplicates:
-        ...     print(f"{dup['first_name']} {dup['last_name']}: {dup['similarity_score']}/160")
-        Jon Smith: 140/160
-        John Smyth: 120/160
+        dict: Enhanced results containing:
+            - duplicates (list): Found duplicate records with scores and confidence levels
+            - demo_info (dict): Demo mode information including timing and process details
+            - performance_metrics (dict): Search performance statistics
     """
     if collection is None:
         logger.warning("Database collection not initialized")
-        return []
+        return {'duplicates': [], 'demo_info': {}, 'performance_metrics': {}}
+    
+    # Start performance timing
+    import time
+    overall_start = time.time()
     
     # Get current threshold settings from user session
     settings = get_settings()
+    demo_mode = settings.get('demo_mode', False)
     if limit is None:
         limit = settings['max_results']
     
+    # Initialize results structure
+    results = {
+        'duplicates': [],
+        'demo_info': {},
+        'performance_metrics': {}
+    }
+    
     # Build Atlas Search compound query conditions
     should_conditions = []
+    search_start = time.time()
     logger.debug(f"Building search conditions for customer: {customer_data}")
     
     # First Name Search Condition
-    if customer_data.get("first_name"):
+    if customer_data.get("FirstName"):
         should_conditions.append({
             "text": {
-                "query": customer_data["first_name"],
-                "path": "first_name",
+                "query": customer_data["FirstName"],
+                "path": "FirstName",
                 "fuzzy": {"maxEdits": 2},  # Allow up to 2 character differences
                 "score": {"boost": {"value": 3}}  # 3x importance boost
             }
         })
     
     # Last Name Search Condition  
-    if customer_data.get("last_name"):
+    if customer_data.get("LastName"):
         should_conditions.append({
             "text": {
-                "query": customer_data["last_name"],
-                "path": "last_name", 
+                "query": customer_data["LastName"],
+                "path": "LastName", 
                 "fuzzy": {"maxEdits": 2},  # Handle common spelling variations
                 "score": {"boost": {"value": 3}}  # 3x importance boost
             }
         })
     
     # Email Search Condition (highest priority)
-    if customer_data.get("email"):
+    if customer_data.get("Email"):
         should_conditions.append({
             "text": {
-                "query": customer_data["email"],
-                "path": "email",
+                "query": customer_data["Email"],
+                "path": "Email",
                 "fuzzy": {"maxEdits": 1},  # Conservative fuzzy matching for emails
                 "score": {"boost": {"value": 5}}  # 5x importance boost (highest)
             }
         })
     
     # Phone Number Search Condition
-    if customer_data.get("phone"):
+    if customer_data.get("Phone"):
         should_conditions.append({
             "text": {
-                "query": customer_data["phone"],
-                "path": "phone",
+                "query": customer_data["Phone"],
+                "path": "Phone",
                 "fuzzy": {"maxEdits": 1},  # Handle minor phone formatting issues
                 "score": {"boost": {"value": 2}}  # 2x importance boost
             }
@@ -395,7 +758,7 @@ def find_duplicates_for_customer(customer_data, limit=None):
     # Require at least one search field
     if not should_conditions:
         logger.info("No searchable fields provided")
-        return []
+        return results
     
     # Construct MongoDB Atlas Search aggregation query
     query = {
@@ -416,21 +779,23 @@ def find_duplicates_for_customer(customer_data, limit=None):
                 "search_score": {"$meta": "searchScore"}
             }
         },
-        {"$limit": limit * 2},  # Get extra results for filtering
+        {"$limit": limit * 3},  # Get extra results for filtering (increased for better demo)
         {"$sort": {"search_score": -1}}  # Sort by Atlas Search relevance
     ]
     
     try:
         # Execute Atlas Search aggregation pipeline
-        logger.info(f"Executing Atlas Search for customer: {customer_data.get('first_name', '')} {customer_data.get('last_name', '')}")
-        results = list(collection.aggregate(pipeline))
-        logger.info(f"Atlas Search returned {len(results)} initial results")
+        logger.info(f"Executing Atlas Search for customer: {customer_data.get('FirstName', '')} {customer_data.get('LastName', '')}")
+        search_results = list(collection.aggregate(pipeline))
+        search_time = time.time() - search_start
+        logger.info(f"Atlas Search returned {len(search_results)} initial results in {search_time:.3f}s")
         
         # Process and enrich results with similarity scoring
+        scoring_start = time.time()
         enriched_results = []
         original_customer_id = customer_data.get('_id')  # Get original customer ID if available
         
-        for result in results:
+        for result in search_results:
             # Skip self-matches - prevent customer from being marked as duplicate of themselves
             result_id = str(result.get('_id'))
             if original_customer_id and result_id == str(original_customer_id):
@@ -448,11 +813,11 @@ def find_duplicates_for_customer(customer_data, limit=None):
                 
                 # Check if all provided search fields match exactly
                 for field, value in provided_fields.items():
-                    if field in ['first_name', 'last_name', 'email']:
+                    if field in ['FirstName', 'LastName', 'Email']:
                         if value.lower() != result.get(field, '').lower():
                             matches_all_provided = False
                             break
-                    elif field == 'phone':
+                    elif field == 'Phone':
                         if value != result.get(field, ''):
                             matches_all_provided = False
                             break
@@ -460,7 +825,7 @@ def find_duplicates_for_customer(customer_data, limit=None):
                 # If all fields match exactly and we have sufficient data points, 
                 # this is likely the same person, not a duplicate
                 if matches_all_provided and len(provided_fields) >= 2:
-                    logger.debug(f"Skipping exact match for manual search: {result.get('first_name', '')} {result.get('last_name', '')}")
+                    logger.debug(f"Skipping exact match for manual search: {result.get('FirstName', '')} {result.get('LastName', '')}")
                     continue
             
             # Apply business rule thresholds from user settings
@@ -475,40 +840,102 @@ def find_duplicates_for_customer(customer_data, limit=None):
                 # Generate confidence assessment for business users
                 confidence = get_confidence_level(similarity_score)
                 
+                # Add demo information if enabled
+                if demo_mode:
+                    result["demo_breakdown"] = calculate_detailed_similarity_breakdown(customer_data, result)
+                
                 # Enrich result with computed scores and metadata
                 result["similarity_score"] = similarity_score
                 result["confidence"] = confidence
                 result["_id"] = result_id
                 enriched_results.append(result)
                 
-                logger.debug(f"Added duplicate candidate: {result.get('first_name', '')} {result.get('last_name', '')} (similarity: {similarity_score}, confidence: {confidence['level']})")
+                logger.debug(f"Added duplicate candidate: {result.get('FirstName', '')} {result.get('LastName', '')} (similarity: {similarity_score}, confidence: {confidence['level']})")
+        
+        scoring_time = time.time() - scoring_start
         
         # Sort by similarity score (descending) to show best matches first
         enriched_results.sort(key=lambda x: x["similarity_score"], reverse=True)
+        final_results = enriched_results[:limit]  # Respect the limit parameter
         
-        logger.info(f"Returning {len(enriched_results)} qualified duplicate candidates")
-        return enriched_results[:limit]  # Respect the limit parameter
+        # Calculate total processing time
+        total_time = time.time() - overall_start
+        
+        # Build results structure
+        results['duplicates'] = final_results
+        
+        # Add performance metrics
+        results['performance_metrics'] = {
+            'search_time': search_time,
+            'scoring_time': scoring_time,
+            'total_time': total_time,
+            'candidates_examined': len(search_results),
+            'candidates_returned': len(final_results),
+            'records_per_second': int(len(search_results) / search_time) if search_time > 0 else 'Instant'
+        }
+        
+        # Add demo information if enabled
+        if demo_mode:
+            results['demo_info'] = generate_search_process_info(
+                customer_data, 
+                final_results, 
+                search_time, 
+                len(search_results)
+            )
+        
+        logger.info(f"Returning {len(final_results)} qualified duplicate candidates (total time: {total_time:.3f}s)")
+        return results
         
     except Exception as e:
+        error_msg = str(e)
         logger.error(f"Atlas Search query failed: {e}")
         logger.error(f"Query pipeline: {pipeline}")
-        return []
+        
+        # Provide more specific error information for debugging
+        if "index not found" in error_msg.lower() or "unknown index" in error_msg.lower():
+            logger.error("MongoDB Atlas Search index not found. Please ensure the search index is created.")
+            results['error'] = "Search index not configured. Please create the Atlas Search index."
+        elif "timeout" in error_msg.lower():
+            logger.error("MongoDB query timeout. Database may be unavailable.")
+            results['error'] = "Database timeout. Please check your connection."
+        elif "unauthorized" in error_msg.lower() or "authentication" in error_msg.lower():
+            logger.error("MongoDB authentication failed.")
+            results['error'] = "Database authentication failed. Please check your credentials."
+        else:
+            logger.error(f"General MongoDB error: {error_msg}")
+            results['error'] = f"Database query failed: {error_msg}"
+        
+        return results
 
 @app.route('/')
 def index():
-    """Home page with customer lookup form"""
+    """Home page with customer lookup form and statistics"""
     templates = get_template_consumers()
-    return render_template('index.html', templates=templates)
+    
+    # Get settings and statistics
+    settings = get_settings()
+    demo_mode = settings.get('demo_mode', False)
+    
+    # Always get basic stats for homepage, enhanced stats in demo mode
+    if demo_mode:
+        stats = get_demo_statistics()
+    else:
+        stats = get_basic_statistics()
+    
+    return render_template('index.html', 
+                         templates=templates,
+                         demo_mode=demo_mode,
+                         demo_stats=stats)
 
 @app.route('/search', methods=['POST'])
 def search_customers():
     """Search for customers matching the search criteria"""
     search_criteria = {
-        'first_name': request.form.get('first_name', '').strip(),
-        'last_name': request.form.get('last_name', '').strip(),
-        'email': request.form.get('email', '').strip(),
-        'phone': request.form.get('phone', '').strip(),
-        'address': request.form.get('address', '').strip()
+        'FirstName': request.form.get('first_name', '').strip(),
+        'LastName': request.form.get('last_name', '').strip(),
+        'Email': request.form.get('email', '').strip(),
+        'Phone': request.form.get('phone', '').strip(),
+        'FormattedPostalAddressDescription': request.form.get('address', '').strip()
     }
     
     # Remove empty fields
@@ -521,12 +948,15 @@ def search_customers():
     # Search for all matching customers
     matching_customers = find_matching_customers(search_criteria, limit=100)
     
+    # Map database field names to template field names
+    mapped_customers = [map_db_fields_to_template_fields(customer) for customer in matching_customers]
+    
     # Get collection statistics
     stats = {}
     try:
         if collection is not None:
             stats = {
-                'total_records': collection.count_documents({}),
+                'total_records': collection.estimated_document_count({}),
                 'original_records': collection.count_documents({"record_type": "original"}),
                 'duplicate_records': collection.count_documents({"record_type": "duplicate"}),
                 'matching_records': len(matching_customers)
@@ -536,7 +966,7 @@ def search_customers():
     
     return render_template('search_results.html', 
                          search_criteria=search_criteria, 
-                         customers=matching_customers, 
+                         customers=mapped_customers, 
                          stats=stats)
 
 @app.route('/api/search', methods=['POST'])
@@ -554,7 +984,13 @@ def api_search():
         if not customer_data:
             return jsonify({'error': 'Please provide at least one search field'}), 400
         
-        duplicates = find_duplicates_for_customer(customer_data, limit=10)
+        search_results = find_duplicates_for_customer(customer_data, limit=10)
+        
+        # Check for errors in search results
+        if 'error' in search_results:
+            return jsonify({'error': search_results["error"]}), 500
+        
+        duplicates = search_results.get('duplicates', [])
         
         # Convert ObjectId to string for JSON serialization
         for duplicate in duplicates:
@@ -563,7 +999,9 @@ def api_search():
         return jsonify({
             'customer_data': customer_data,
             'duplicates': duplicates,
-            'count': len(duplicates)
+            'count': len(duplicates),
+            'performance_metrics': search_results.get('performance_metrics', {}),
+            'demo_info': search_results.get('demo_info', {})
         })
         
     except Exception as e:
@@ -592,16 +1030,18 @@ def get_template_consumers():
         ]
         originals = list(collection.aggregate(original_query))
         
-        # Categorize templates
+        # Categorize templates and map field names
         for record in high_conf_duplicates:
             record['category'] = 'High Confidence Duplicate'
             record['description'] = 'Known duplicate with typos - should show high similarity matches'
-            templates.append(record)
+            mapped_record = map_db_fields_to_template_fields(record)
+            templates.append(mapped_record)
             
         for record in originals:
             record['category'] = 'Original Record'
             record['description'] = 'Clean original record - may or may not have duplicates'
-            templates.append(record)
+            mapped_record = map_db_fields_to_template_fields(record)
+            templates.append(mapped_record)
             
         return templates
         
@@ -631,10 +1071,10 @@ def browse_consumers():
         # Add search functionality
         if search_term:
             filter_query['$or'] = [
-                {'first_name': {'$regex': search_term, '$options': 'i'}},
-                {'last_name': {'$regex': search_term, '$options': 'i'}},
-                {'email': {'$regex': search_term, '$options': 'i'}},
-                {'phone': {'$regex': search_term, '$options': 'i'}}
+                {'FirstName': {'$regex': search_term, '$options': 'i'}},
+                {'LastName': {'$regex': search_term, '$options': 'i'}},
+                {'Email': {'$regex': search_term, '$options': 'i'}},
+                {'Phone': {'$regex': search_term, '$options': 'i'}}
             ]
         
         # Get total count for pagination
@@ -644,7 +1084,7 @@ def browse_consumers():
         # Get paginated results
         skip = (page - 1) * per_page
         consumers = list(collection.find(filter_query)
-                        .sort([('record_type', 1), ('last_name', 1), ('first_name', 1)])
+                        .sort([('record_type', 1), ('LastName', 1), ('FirstName', 1)])
                         .skip(skip)
                         .limit(per_page))
         
@@ -653,6 +1093,9 @@ def browse_consumers():
             consumer['_id'] = str(consumer['_id'])
             consumer['max_similarity_score'] = 75  # Test value
             consumer['max_search_score'] = 10.5    # Test value
+        
+        # Map database field names to template field names
+        mapped_consumers = [map_db_fields_to_template_fields(consumer) for consumer in consumers]
             
         # Get statistics
         stats = {
@@ -674,7 +1117,7 @@ def browse_consumers():
         }
         
         return render_template('browse.html', 
-                             consumers=consumers, 
+                             consumers=mapped_consumers, 
                              stats=stats, 
                              pagination=pagination,
                              current_filter=filter_type,
@@ -689,11 +1132,70 @@ def api_get_templates():
     """API endpoint to get template consumers"""
     templates = get_template_consumers()
     
-    # Convert ObjectId to string for JSON serialization
+    # Convert ObjectId to string for JSON serialization and map field names
     for template in templates:
         template['_id'] = str(template['_id'])
         
     return jsonify({'templates': templates})
+
+@app.route('/api/execute-query', methods=['POST'])
+def execute_query():
+    """Execute a MongoDB query or aggregation pipeline manually"""
+    if collection is None:
+        return jsonify({'success': False, 'error': 'Database not available'}), 500
+    
+    try:
+        data = request.get_json()
+        query_type = data.get('type', 'find')  # 'find' or 'aggregate'
+        query = data.get('query')
+        pipeline = data.get('pipeline')
+        limit = data.get('limit', 100)
+        
+        if not query and not pipeline:
+            return jsonify({'success': False, 'error': 'No query or pipeline provided'}), 400
+        
+        # Log the manual execution
+        logger.info(f"Manual query execution requested - Type: {query_type}")
+        
+        # Execute the query
+        import time
+        start_time = time.time()
+        
+        if query_type == 'aggregate' and pipeline:
+            # Execute aggregation pipeline (for Atlas Search)
+            results = list(collection.aggregate(pipeline))
+            logger.debug(f"Executed aggregation pipeline: {pipeline}")
+        else:
+            # Execute find query (for regular search)
+            results = list(collection.find(query).limit(limit))
+            logger.debug(f"Executed find query: {query}")
+        
+        execution_time = time.time() - start_time
+        
+        # Convert ObjectId to string for JSON serialization
+        for result in results:
+            if '_id' in result:
+                result['_id'] = str(result['_id'])
+        
+        # Return results with metadata
+        return jsonify({
+            'success': True,
+            'results': results,
+            'metadata': {
+                'execution_time': round(execution_time, 3),
+                'result_count': len(results),
+                'timestamp': time.strftime('%Y-%m-%d %H:%M:%S'),
+                'query_type': query_type
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Error executing manual query: {e}")
+        return jsonify({
+            'success': False, 
+            'error': str(e),
+            'timestamp': time.strftime('%Y-%m-%d %H:%M:%S')
+        }), 500
 
 @app.route('/search_consumer/<consumer_id>')
 def search_consumer_by_id(consumer_id):
@@ -703,8 +1205,13 @@ def search_consumer_by_id(consumer_id):
         return redirect(url_for('index'))
         
     try:
-        from bson import ObjectId
-        consumer = collection.find_one({'_id': ObjectId(consumer_id)})
+        # Validate and convert ObjectId
+        object_id = validate_object_id(consumer_id)
+        if not object_id:
+            flash('Invalid customer ID format', 'error')
+            return redirect(url_for('browse_consumers'))
+        
+        consumer = collection.find_one({'_id': object_id})
         
         if not consumer:
             flash('Consumer not found', 'error')
@@ -713,30 +1220,48 @@ def search_consumer_by_id(consumer_id):
         # Prepare customer data for search
         customer_data = {
             '_id': str(consumer.get('_id')),  # Convert ObjectId to string for comparison
-            'first_name': consumer.get('first_name', ''),
-            'last_name': consumer.get('last_name', ''),
-            'email': consumer.get('email', ''),
-            'phone': consumer.get('phone', ''),
-            'address': consumer.get('address', '')
+            'FirstName': consumer.get('FirstName', ''),
+            'LastName': consumer.get('LastName', ''),
+            'Email': consumer.get('Email', ''),
+            'Phone': consumer.get('Phone', ''),
+            'FormattedPostalAddressDescription': consumer.get('FormattedPostalAddressDescription', '')
         }
         
-        logger.info(f"Looking up duplicates for customer: {customer_data['_id']} - {customer_data['first_name']} {customer_data['last_name']}")
+        logger.info(f"Looking up duplicates for customer: {customer_data['_id']} - {customer_data['FirstName']} {customer_data['LastName']}")
         
         # Search for duplicates
-        duplicates = find_duplicates_for_customer(customer_data, limit=10)
+        search_results = find_duplicates_for_customer(customer_data, limit=10)
         
-        # Get collection statistics
-        stats = {
-            'total_records': collection.count_documents({}),
-            'original_records': collection.count_documents({"record_type": "original"}),
-            'duplicate_records': collection.count_documents({"record_type": "duplicate"})
-        }
+        # Check for errors in search results
+        if 'error' in search_results:
+            flash(f'Failed to search for duplicates: {search_results["error"]}', 'error')
+            return redirect(url_for('browse_consumers'))
+        
+        duplicates = search_results.get('duplicates', [])
+        
+        # Map database field names to template field names for display
+        mapped_customer_data = map_db_fields_to_template_fields(customer_data)
+        mapped_duplicates = [map_db_fields_to_template_fields(duplicate) for duplicate in duplicates]
+        
+        # Get enhanced statistics for demo mode
+        settings = get_settings()
+        if settings.get('demo_mode', False):
+            stats = get_demo_statistics()
+        else:
+            stats = {
+                'total_records': collection.count_documents({}),
+                'original_records': collection.count_documents({"record_type": "original"}),
+                'duplicate_records': collection.count_documents({"record_type": "duplicate"})
+            }
         
         return render_template('results.html', 
-                             customer_data=customer_data, 
-                             duplicates=duplicates,
+                             customer_data=mapped_customer_data, 
+                             duplicates=mapped_duplicates,
                              stats=stats,
-                             source_consumer=consumer)
+                             source_consumer=consumer,
+                             demo_info=search_results.get('demo_info', {}),
+                             performance_metrics=search_results.get('performance_metrics', {}),
+                             demo_mode=settings.get('demo_mode', False))
         
     except Exception as e:
         logger.error(f"Failed to search consumer by ID: {e}")
@@ -757,30 +1282,41 @@ def add_customer():
     
     try:
         customer_data = {
-            'first_name': request.form.get('first_name', '').strip(),
-            'last_name': request.form.get('last_name', '').strip(),
-            'email': request.form.get('email', '').strip(),
-            'phone': request.form.get('phone', '').strip(),
-            'address': request.form.get('address', '').strip()
+            'FirstName': request.form.get('first_name', '').strip(),
+            'LastName': request.form.get('last_name', '').strip(),
+            'Email': request.form.get('email', '').strip(),
+            'Phone': request.form.get('phone', '').strip(),
+            'FormattedPostalAddressDescription': request.form.get('address', '').strip()
         }
         
         # Remove empty fields for duplicate check
-        search_data = {k: v for k, v in customer_data.items() if v and k != 'address'}
+        search_data = {k: v for k, v in customer_data.items() if v and k != 'FormattedPostalAddressDescription'}
         
         if not search_data:
             flash('Please provide at least customer name, email, or phone.', 'error')
             return redirect(url_for('customer_management'))
         
         # Check for duplicates before adding
-        duplicates = find_duplicates_for_customer(search_data, limit=5)
-        high_confidence_duplicates = [d for d in duplicates if d.get('similarity_score', 0) > 70]
+        search_results = find_duplicates_for_customer(search_data, limit=5)
+        
+        # Check for errors in search results
+        if 'error' in search_results:
+            flash(f'Unable to check for duplicates: {search_results["error"]}', 'warning')
+            # Continue with adding customer since duplicate check failed
+            duplicates = []
+            high_confidence_duplicates = []
+        else:
+            duplicates = search_results.get('duplicates', [])
+            high_confidence_duplicates = [d for d in duplicates if d.get('similarity_score', 0) > 70]
         
         if high_confidence_duplicates:
             # Show duplicate confirmation page
+            mapped_customer_data = map_db_fields_to_template_fields(customer_data)
+            mapped_duplicates = [map_db_fields_to_template_fields(dup) for dup in high_confidence_duplicates]
             return render_template('duplicate_confirmation.html',
                                  action='add',
-                                 customer_data=customer_data,
-                                 duplicates=high_confidence_duplicates)
+                                 customer_data=mapped_customer_data,
+                                 duplicates=mapped_duplicates)
         
         # No high-confidence duplicates, proceed to add
         from datetime import datetime
@@ -789,7 +1325,7 @@ def add_customer():
         customer_data['created_by'] = 'customer_support'
         
         result = collection.insert_one(customer_data)
-        flash(f'Customer {customer_data["first_name"]} {customer_data["last_name"]} added successfully!', 'success')
+        flash(f'Customer {customer_data["FirstName"]} {customer_data["LastName"]} added successfully!', 'success')
         
         return redirect(url_for('search_consumer_by_id', consumer_id=str(result.inserted_id)))
         
@@ -806,56 +1342,76 @@ def update_customer(consumer_id):
         return redirect(url_for('customer_management'))
     
     try:
-        from bson import ObjectId
-        
         if request.method == 'GET':
             # Show update form
-            consumer = collection.find_one({'_id': ObjectId(consumer_id)})
+            object_id = validate_object_id(consumer_id)
+            if not object_id:
+                flash('Invalid customer ID format', 'error')
+                return redirect(url_for('browse_consumers'))
+            
+            consumer = collection.find_one({'_id': object_id})
             if not consumer:
                 flash('Customer not found', 'error')
                 return redirect(url_for('browse_consumers'))
-            return render_template('customer_update.html', customer=consumer)
+            mapped_consumer = map_db_fields_to_template_fields(consumer)
+            return render_template('customer_update.html', customer=mapped_consumer)
         
         # Handle POST - update customer
         customer_data = {
-            'first_name': request.form.get('first_name', '').strip(),
-            'last_name': request.form.get('last_name', '').strip(),
-            'email': request.form.get('email', '').strip(),
-            'phone': request.form.get('phone', '').strip(),
-            'address': request.form.get('address', '').strip()
+            'FirstName': request.form.get('first_name', '').strip(),
+            'LastName': request.form.get('last_name', '').strip(),
+            'Email': request.form.get('email', '').strip(),
+            'Phone': request.form.get('phone', '').strip(),
+            'FormattedPostalAddressDescription': request.form.get('address', '').strip()
         }
         
         # Remove empty fields for duplicate check
-        search_data = {k: v for k, v in customer_data.items() if v and k != 'address'}
+        search_data = {k: v for k, v in customer_data.items() if v and k != 'FormattedPostalAddressDescription'}
         
         if not search_data:
             flash('Please provide at least customer name, email, or phone.', 'error')
             return redirect(url_for('update_customer', consumer_id=consumer_id))
         
         # Check for duplicates before updating (exclude current record)
-        duplicates = find_duplicates_for_customer(search_data, limit=5)
-        duplicates = [d for d in duplicates if str(d.get('_id')) != consumer_id]
-        high_confidence_duplicates = [d for d in duplicates if d.get('similarity_score', 0) > 70]
+        search_results = find_duplicates_for_customer(search_data, limit=5)
+        
+        # Check for errors in search results
+        if 'error' in search_results:
+            flash(f'Unable to check for duplicates: {search_results["error"]}', 'warning')
+            # Continue with updating customer since duplicate check failed
+            duplicates = []
+            high_confidence_duplicates = []
+        else:
+            duplicates = search_results.get('duplicates', [])
+            duplicates = [d for d in duplicates if str(d.get('_id')) != consumer_id]
+            high_confidence_duplicates = [d for d in duplicates if d.get('similarity_score', 0) > 70]
         
         if high_confidence_duplicates:
             # Show duplicate confirmation page
             customer_data['_id'] = consumer_id
+            mapped_customer_data = map_db_fields_to_template_fields(customer_data)
+            mapped_duplicates = [map_db_fields_to_template_fields(dup) for dup in high_confidence_duplicates]
             return render_template('duplicate_confirmation.html',
                                  action='update',
-                                 customer_data=customer_data,
-                                 duplicates=high_confidence_duplicates)
+                                 customer_data=mapped_customer_data,
+                                 duplicates=mapped_duplicates)
         
         # No high-confidence duplicates, proceed to update
         from datetime import datetime
         customer_data['updatedAt'] = datetime.now().isoformat()
         customer_data['updated_by'] = 'customer_support'
         
+        object_id = validate_object_id(consumer_id)
+        if not object_id:
+            flash('Invalid customer ID format', 'error')
+            return redirect(url_for('browse_consumers'))
+        
         collection.update_one(
-            {'_id': ObjectId(consumer_id)},
+            {'_id': object_id},
             {'$set': customer_data}
         )
         
-        flash(f'Customer {customer_data["first_name"]} {customer_data["last_name"]} updated successfully!', 'success')
+        flash(f'Customer {customer_data["FirstName"]} {customer_data["LastName"]} updated successfully!', 'success')
         return redirect(url_for('search_consumer_by_id', consumer_id=consumer_id))
         
     except Exception as e:
@@ -882,11 +1438,11 @@ def confirm_customer_action():
         elif choice == 'proceed':
             # Proceed with original action
             customer_data = {
-                'first_name': request.form.get('first_name', '').strip(),
-                'last_name': request.form.get('last_name', '').strip(),
-                'email': request.form.get('email', '').strip(),
-                'phone': request.form.get('phone', '').strip(),
-                'address': request.form.get('address', '').strip()
+                'FirstName': request.form.get('first_name', '').strip(),
+                'LastName': request.form.get('last_name', '').strip(),
+                'Email': request.form.get('email', '').strip(),
+                'Phone': request.form.get('phone', '').strip(),
+                'FormattedPostalAddressDescription': request.form.get('address', '').strip()
             }
             
             from datetime import datetime
@@ -898,22 +1454,26 @@ def confirm_customer_action():
                 customer_data['confirmed_not_duplicate'] = True
                 
                 result = collection.insert_one(customer_data)
-                flash(f'Customer {customer_data["first_name"]} {customer_data["last_name"]} added (confirmed not a duplicate).', 'success')
+                flash(f'Customer {customer_data["FirstName"]} {customer_data["LastName"]} added (confirmed not a duplicate).', 'success')
                 return redirect(url_for('search_consumer_by_id', consumer_id=str(result.inserted_id)))
                 
             elif action == 'update':
-                from bson import ObjectId
                 customer_id = request.form.get('customer_id')
                 customer_data['updatedAt'] = datetime.now().isoformat()
                 customer_data['updated_by'] = 'customer_support'
                 customer_data['confirmed_not_duplicate'] = True
                 
+                object_id = validate_object_id(customer_id)
+                if not object_id:
+                    flash('Invalid customer ID format', 'error')
+                    return redirect(url_for('customer_management'))
+                
                 collection.update_one(
-                    {'_id': ObjectId(customer_id)},
+                    {'_id': object_id},
                     {'$set': customer_data}
                 )
                 
-                flash(f'Customer {customer_data["first_name"]} {customer_data["last_name"]} updated (confirmed not a duplicate).', 'success')
+                flash(f'Customer {customer_data["FirstName"]} {customer_data["LastName"]} updated (confirmed not a duplicate).', 'success')
                 return redirect(url_for('search_consumer_by_id', consumer_id=customer_id))
             else:
                 # Unknown action
@@ -925,15 +1485,19 @@ def confirm_customer_action():
             existing_id = request.form.get('existing_customer_id')
             if existing_id:
                 try:
-                    from bson import ObjectId
-                    existing_customer = collection.find_one({'_id': ObjectId(existing_id)})
+                    existing_object_id = validate_object_id(existing_id)
+                    if not existing_object_id:
+                        flash('Invalid existing customer ID format', 'error')
+                        return redirect(url_for('customer_management'))
+                    
+                    existing_customer = collection.find_one({'_id': existing_object_id})
                     
                     if existing_customer:
                         # Create merged data based on selected checkboxes
                         merged_data = {}
                         
                         # Fields that can be merged
-                        mergeable_fields = ['first_name', 'last_name', 'email', 'phone', 'address']
+                        mergeable_fields = ['FirstName', 'LastName', 'Email', 'Phone', 'FormattedPostalAddressDescription']
                         
                         # Check which fields were selected for merging
                         for field in mergeable_fields:
@@ -955,7 +1519,7 @@ def confirm_customer_action():
                         
                         # Update the existing record with merged data
                         update_result = collection.update_one(
-                            {'_id': ObjectId(existing_id)},
+                            {'_id': existing_object_id},
                             {'$set': merged_data}
                         )
                         
@@ -975,8 +1539,12 @@ def confirm_customer_action():
                             # If we have an original customer ID different from existing, delete the duplicate
                             if original_customer_id and original_customer_id != existing_id:
                                 try:
-                                    deletion_result = collection.delete_one({'_id': ObjectId(original_customer_id)})
-                                    logger.info(f"Deleted duplicate record {original_customer_id} after merge. Deleted count: {deletion_result.deleted_count}")
+                                    original_object_id = validate_object_id(original_customer_id)
+                                    if original_object_id:
+                                        deletion_result = collection.delete_one({'_id': original_object_id})
+                                        logger.info(f"Deleted duplicate record {original_customer_id} after merge. Deleted count: {deletion_result.deleted_count}")
+                                    else:
+                                        logger.warning(f"Invalid original customer ID format: {original_customer_id}")
                                 except Exception as delete_error:
                                     logger.warning(f"Failed to delete duplicate record {original_customer_id}: {delete_error}")
                                     # Continue without failing the merge
@@ -1010,6 +1578,18 @@ def confirm_customer_action():
         flash('Failed to process customer action', 'error')
         return redirect(url_for('customer_management'))
 
+@app.route('/test-connection')
+def test_connection():
+    """Test database connection and Atlas Search functionality"""
+    success, message = test_database_connection()
+    
+    if success:
+        flash(f'✅ Connection Test Passed: {message}', 'success')
+    else:
+        flash(f'❌ Connection Test Failed: {message}', 'error')
+    
+    return redirect(url_for('settings'))
+
 @app.route('/settings', methods=['GET', 'POST'])
 def settings():
     """Settings page for configuring thresholds"""
@@ -1023,6 +1603,9 @@ def settings():
                 'medium_confidence_threshold': int(request.form.get('medium_confidence_threshold', 40)),
                 'max_results': int(request.form.get('max_results', 10))
             }
+            
+            # Handle demo mode checkbox
+            new_settings['demo_mode'] = 'demo_mode' in request.form
             
             # Validate ranges
             if new_settings['similarity_threshold'] < 0 or new_settings['similarity_threshold'] > 160:
@@ -1059,6 +1642,95 @@ def reset_settings():
     session['settings'] = DEFAULT_SETTINGS.copy()
     flash('Settings reset to defaults', 'info')
     return redirect(url_for('settings'))
+
+@app.route('/toggle_demo_mode', methods=['POST'])
+def toggle_demo_mode():
+    """Quick toggle for demo mode"""
+    settings = get_settings()
+    settings['demo_mode'] = not settings.get('demo_mode', False)
+    session['settings'] = settings
+    
+    status = "enabled" if settings['demo_mode'] else "disabled"
+    flash(f'Demo mode {status}!', 'success')
+    
+    # Return to referring page or home
+    return redirect(request.referrer or url_for('index'))
+
+@app.route('/merge_records', methods=['POST'])
+def merge_records():
+    """Merge two customer records based on field selections"""
+    if collection is None:
+        return jsonify({'success': False, 'error': 'Database not available'}), 500
+    
+    try:
+        data = request.get_json()
+        original_id = data.get('original_id')
+        duplicate_id = data.get('duplicate_id')
+        field_selections = data.get('field_selections', {})
+        
+        if not original_id or not duplicate_id:
+            return jsonify({'success': False, 'error': 'Missing record IDs'}), 400
+        
+        # Validate ObjectIds
+        original_object_id = validate_object_id(original_id)
+        duplicate_object_id = validate_object_id(duplicate_id)
+        
+        if not original_object_id or not duplicate_object_id:
+            return jsonify({'success': False, 'error': 'Invalid record ID format'}), 400
+        
+        # Fetch both records
+        original_record = collection.find_one({'_id': original_object_id})
+        duplicate_record = collection.find_one({'_id': duplicate_object_id})
+        
+        if not original_record or not duplicate_record:
+            return jsonify({'success': False, 'error': 'One or both records not found'}), 404
+        
+        # Create merged record based on field selections
+        merged_record = original_record.copy()
+        
+        # Apply field selections
+        field_mappings = {
+            'first_name': 'FirstName',
+            'last_name': 'LastName', 
+            'email': 'Email',
+            'phone': 'Phone',
+            'address': 'FormattedPostalAddressDescription'
+        }
+        
+        for ui_field, db_field in field_mappings.items():
+            if ui_field in field_selections:
+                selection = field_selections[ui_field]
+                if selection == 'duplicate' and duplicate_record.get(db_field):
+                    merged_record[db_field] = duplicate_record[db_field]
+                elif selection == 'original' and original_record.get(db_field):
+                    merged_record[db_field] = original_record[db_field]
+        
+        # Update the original record with merged data
+        update_result = collection.update_one(
+            {'_id': original_object_id},
+            {'$set': {k: v for k, v in merged_record.items() if k != '_id'}}
+        )
+        
+        if update_result.modified_count == 0:
+            logger.warning(f"No changes made during merge of {original_id} and {duplicate_id}")
+        
+        # Delete the duplicate record
+        delete_result = collection.delete_one({'_id': duplicate_object_id})
+        
+        if delete_result.deleted_count == 0:
+            logger.error(f"Failed to delete duplicate record {duplicate_id}")
+            return jsonify({'success': False, 'error': 'Failed to remove duplicate record'}), 500
+        
+        logger.info(f"Successfully merged records {original_id} and {duplicate_id}")
+        return jsonify({
+            'success': True, 
+            'message': 'Records merged successfully',
+            'merged_record_id': str(original_object_id)
+        })
+        
+    except Exception as e:
+        logger.error(f"Error merging records: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/health')
 def health_check():

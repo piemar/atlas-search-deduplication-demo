@@ -2,153 +2,320 @@
 
 {% block title %}Settings - Customer Support System{% endblock %}
 
+{% block page_title %}Settings{% endblock %}
+
 {% block content %}
+
+<!-- Page Header -->
 <div class="page-header">
-    <h1>Duplicate Detection Settings</h1>
-    <p class="subtitle">Configure thresholds and limits for duplicate detection and search results.</p>
+    <h1 class="page-title">Duplicate Detection Settings</h1>
+    <p class="page-subtitle">Configure thresholds and limits for duplicate detection and search results</p>
 </div>
 
-<div class="settings-container">
-    <form method="POST" class="settings-form">
-        <div class="settings-section">
-            <h2>🎯 Detection Thresholds</h2>
-            <p class="section-description">Control when matches are considered potential duplicates.</p>
+<div class="grid-2" style="align-items: flex-start;">
+    <!-- Settings Form -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <form method="POST">
+            <!-- Detection Thresholds -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="material-icons" style="margin-right: 8px;">tune</span>
+                        Detection Thresholds
+                    </h2>
+                    <p class="card-subtitle">Control when matches are considered potential duplicates</p>
+                </div>
+                <div class="card-content">
+                    <div class="grid-2">
+                        <div class="form-field">
+                            <label class="form-label" for="similarity_threshold">
+                                <span class="material-icons" style="font-size: 16px;">score</span>
+                                Minimum Similarity Score
+                            </label>
+                            <input type="number" id="similarity_threshold" name="similarity_threshold" 
+                                   value="{{ settings.similarity_threshold }}" min="0" max="160" 
+                                   class="form-input" required>
+                            <div class="form-helper-text">
+                                Points out of 160 total. Current: {{ "%.1f"|format(settings.similarity_threshold / 1.6) }}%
+                                <br>Lower values show more potential matches (less strict)
+                            </div>
+                        </div>
+                        
+                        <div class="form-field">
+                            <label class="form-label" for="search_score_threshold">
+                                <span class="material-icons" style="font-size: 16px;">search</span>
+                                Minimum Atlas Search Score
+                            </label>
+                            <input type="number" id="search_score_threshold" name="search_score_threshold" 
+                                   value="{{ settings.search_score_threshold }}" min="0" step="0.1" 
+                                   class="form-input" required>
+                            <div class="form-helper-text">
+                                MongoDB Atlas Search relevance score minimum
+                                <br>Higher values require better text matching
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
             
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="similarity_threshold">Minimum Similarity Score</label>
-                    <input type="number" id="similarity_threshold" name="similarity_threshold" 
-                           value="{{ settings.similarity_threshold }}" min="0" max="160" 
-                           class="form-input" required>
-                    <div class="help-text">
-                        Points out of 160 total. Current: {{ "%.1f"|format(settings.similarity_threshold / 1.6) }}%
-                        <br><small>Lower values show more potential matches (less strict)</small>
-                    </div>
+            <!-- Confidence Levels -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="material-icons" style="margin-right: 8px;">psychology</span>
+                        Confidence Levels
+                    </h2>
+                    <p class="card-subtitle">Define similarity percentage thresholds for confidence classification</p>
                 </div>
-                
-                <div class="form-group">
-                    <label for="search_score_threshold">Minimum Atlas Search Score</label>
-                    <input type="number" id="search_score_threshold" name="search_score_threshold" 
-                           value="{{ settings.search_score_threshold }}" min="0" step="0.1" 
-                           class="form-input" required>
-                    <div class="help-text">
-                        MongoDB Atlas Search relevance score minimum
-                        <br><small>Higher values require better text matching</small>
+                <div class="card-content">
+                    <div class="grid-2">
+                        <div class="form-field">
+                            <label class="form-label" for="high_confidence_threshold">
+                                <span class="material-icons" style="font-size: 16px; color: var(--success-500);">verified</span>
+                                High Confidence Threshold (%)
+                            </label>
+                            <input type="number" id="high_confidence_threshold" name="high_confidence_threshold" 
+                                   value="{{ settings.high_confidence_threshold }}" min="1" max="100" 
+                                   class="form-input" required>
+                            <div class="form-helper-text">
+                                Scores above this show as "High Confidence" (green)
+                            </div>
+                        </div>
+                        
+                        <div class="form-field">
+                            <label class="form-label" for="medium_confidence_threshold">
+                                <span class="material-icons" style="font-size: 16px; color: var(--warning-500);">warning</span>
+                                Medium Confidence Threshold (%)
+                            </label>
+                            <input type="number" id="medium_confidence_threshold" name="medium_confidence_threshold" 
+                                   value="{{ settings.medium_confidence_threshold }}" min="1" max="100" 
+                                   class="form-input" required>
+                            <div class="form-helper-text">
+                                Scores above this show as "Possible Match" (orange)
+                                <br>Must be less than High Confidence threshold
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-        
-        <div class="settings-section">
-            <h2>🎨 Confidence Levels</h2>
-            <p class="section-description">Define similarity percentage thresholds for confidence classification.</p>
             
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="high_confidence_threshold">High Confidence Threshold (%)</label>
-                    <input type="number" id="high_confidence_threshold" name="high_confidence_threshold" 
-                           value="{{ settings.high_confidence_threshold }}" min="1" max="100" 
-                           class="form-input" required>
-                    <div class="help-text">
-                        🚨 Scores above this show as "High Confidence"
-                    </div>
+            <!-- Result Limits -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="material-icons" style="margin-right: 8px;">list</span>
+                        Result Limits
+                    </h2>
+                    <p class="card-subtitle">Control the number of results returned</p>
                 </div>
-                
-                <div class="form-group">
-                    <label for="medium_confidence_threshold">Medium Confidence Threshold (%)</label>
-                    <input type="number" id="medium_confidence_threshold" name="medium_confidence_threshold" 
-                           value="{{ settings.medium_confidence_threshold }}" min="1" max="100" 
-                           class="form-input" required>
-                    <div class="help-text">
-                        ⚠️ Scores above this show as "Possible Match"
-                        <br><small>Must be less than High Confidence threshold</small>
+                <div class="card-content">
+                    <div class="form-field">
+                        <label class="form-label" for="max_results">
+                            <span class="material-icons" style="font-size: 16px;">view_list</span>
+                            Maximum Results per Search
+                        </label>
+                        <input type="number" id="max_results" name="max_results" 
+                               value="{{ settings.max_results }}" min="1" max="50" 
+                               class="form-input" required>
+                        <div class="form-helper-text">
+                            Maximum number of potential duplicates to display
+                            <br>More results may slow down the interface
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-        
-        <div class="settings-section">
-            <h2>📊 Result Limits</h2>
-            <p class="section-description">Control the number of results returned.</p>
             
-            <div class="form-group">
-                <label for="max_results">Maximum Results per Search</label>
-                <input type="number" id="max_results" name="max_results" 
-                       value="{{ settings.max_results }}" min="1" max="50" 
-                       class="form-input" required>
-                <div class="help-text">
-                    Maximum number of potential duplicates to display
-                    <br><small>More results may slow down the interface</small>
+            <!-- Demo Mode -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="material-icons" style="margin-right: 8px;">science</span>
+                        Demo Mode
+                    </h2>
+                    <p class="card-subtitle">Enable detailed explanations and performance metrics for demonstrations</p>
+                </div>
+                <div class="card-content">
+                    <div class="form-field">
+                        <div style="display: flex; align-items: flex-start; gap: 16px; padding: 16px; background: var(--gray-50); border-radius: 8px;">
+                            <div class="demo-toggle-switch {{ 'active' if settings.demo_mode else '' }}" 
+                                 onclick="toggleDemoMode()">
+                                <div class="demo-toggle-thumb"></div>
+                            </div>
+                            <div style="flex: 1;">
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                    <span class="material-icons">science</span>
+                                    <strong>Enable Demo Mode</strong>
+                                </div>
+                                <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px; line-height: 1.4;">
+                                    Shows detailed search process breakdowns, performance metrics, and scoring explanations. Perfect for presentations and understanding how the system works.
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <input type="checkbox" id="demo_mode" name="demo_mode" 
+                               {{ 'checked' if settings.demo_mode else '' }} style="display: none;">
+                        
+                        {% if settings.demo_mode %}
+                        <div class="alert alert-info" style="margin-top: 16px;">
+                            <span class="material-icons">lightbulb</span>
+                            <div>
+                                <h4 style="margin: 0 0 8px 0; font-size: 16px; font-weight: 600;">Demo Mode Features Active:</h4>
+                                <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6;">
+                                    <li>Search process step-by-step breakdown</li>
+                                    <li>Performance timing metrics</li>
+                                    <li>Field-by-field similarity scoring</li>
+                                    <li>Atlas Search configuration display</li>
+                                    <li>Business impact statistics</li>
+                                    <li>Interactive explanations</li>
+                                </ul>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
-        </div>
-        
-        <div class="settings-actions">
-            <button type="submit" class="btn btn-primary">
-                💾 Save Settings
-            </button>
-            <button type="button" onclick="resetSettings()" class="btn btn-secondary">
-                🔄 Reset to Defaults
-            </button>
-            <a href="{{ url_for('index') }}" class="btn btn-outline">
-                ← Back to Search
-            </a>
-        </div>
-    </form>
-    
-    <div class="settings-preview">
-        <h3>Current Settings Summary</h3>
-        <div class="preview-grid">
-            <div class="preview-item">
-                <div class="preview-label">Minimum Similarity</div>
-                <div class="preview-value">{{ settings.similarity_threshold }} pts ({{ "%.1f"|format(settings.similarity_threshold / 1.6) }}%)</div>
+            
+            <!-- Form Actions -->
+            <div class="card">
+                <div class="card-actions">
+                    <a href="{{ url_for('test_connection') }}" class="btn btn-text">
+                        <span class="material-icons">wifi</span>
+                        Test Connection
+                    </a>
+                    <button type="button" onclick="resetSettings()" class="btn btn-outlined">
+                        <span class="material-icons">restore</span>
+                        Reset to Defaults
+                    </button>
+                    <button type="submit" class="btn btn-contained">
+                        <span class="material-icons">save</span>
+                        Save Settings
+                    </button>
+                </div>
             </div>
-            <div class="preview-item">
-                <div class="preview-label">Minimum Search Score</div>
-                <div class="preview-value">{{ settings.search_score_threshold }}</div>
-            </div>
-            <div class="preview-item">
-                <div class="preview-label">High Confidence</div>
-                <div class="preview-value">&gt;{{ settings.high_confidence_threshold }}%</div>
-            </div>
-            <div class="preview-item">
-                <div class="preview-label">Medium Confidence</div>
-                <div class="preview-value">{{ settings.medium_confidence_threshold }}%-{{ settings.high_confidence_threshold }}%</div>
-            </div>
-            <div class="preview-item">
-                <div class="preview-label">Low Confidence</div>
-                <div class="preview-value">{{ "%.1f"|format(settings.similarity_threshold / 1.6) }}%-{{ settings.medium_confidence_threshold }}%</div>
-            </div>
-            <div class="preview-item">
-                <div class="preview-label">Max Results</div>
-                <div class="preview-value">{{ settings.max_results }} matches</div>
-            </div>
-        </div>
+        </form>
     </div>
-</div>
-
-<div class="help-section">
-    <h3>Settings Guide</h3>
-    <div class="help-grid">
-        <div class="help-card">
-            <div class="help-icon">🎯</div>
-            <h4>Similarity Threshold</h4>
-            <p>Lower values (10-20 pts) catch more potential duplicates but may include false positives. Higher values (40-60 pts) are more precise but may miss legitimate duplicates.</p>
+    
+    <!-- Settings Preview/Summary -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <!-- Current Settings Summary -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <span class="material-icons" style="margin-right: 8px;">visibility</span>
+                    Current Settings Summary
+                </h2>
+                <p class="card-subtitle">Live preview of your configuration</p>
+            </div>
+            <div class="card-content">
+                <div style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Minimum Similarity</div>
+                            <div class="metric-value" id="preview-similarity">{{ settings.similarity_threshold }} pts ({{ "%.1f"|format(settings.similarity_threshold / 1.6) }}%)</div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Minimum Search Score</div>
+                            <div class="metric-value" id="preview-search-score">{{ settings.search_score_threshold }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">High Confidence</div>
+                            <div class="metric-value" style="color: var(--success-600);">&gt;{{ settings.high_confidence_threshold }}%</div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Medium Confidence</div>
+                            <div class="metric-value" style="color: var(--warning-600);">{{ settings.medium_confidence_threshold }}%-{{ settings.high_confidence_threshold }}%</div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Low Confidence</div>
+                            <div class="metric-value" style="color: var(--error-600);">{{ "%.1f"|format(settings.similarity_threshold / 1.6) }}%-{{ settings.medium_confidence_threshold }}%</div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card" style="padding: 16px;">
+                        <div class="metric-content">
+                            <div class="metric-label">Max Results</div>
+                            <div class="metric-value">{{ settings.max_results }} matches</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="help-card">
-            <div class="help-icon">🔍</div>
-            <h4>Search Score</h4>
-            <p>Atlas Search relevance score from text matching. Higher values require better textual similarity. Typically 0.0-50.0 range.</p>
-        </div>
-        <div class="help-card">
-            <div class="help-icon">🎨</div>
-            <h4>Confidence Levels</h4>
-            <p>Visual indicators help customer support prioritize reviews. High confidence matches should be reviewed first.</p>
+        
+        <!-- Settings Guide -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <span class="material-icons" style="margin-right: 8px;">help</span>
+                    Settings Guide
+                </h2>
+                <p class="card-subtitle">How to configure optimal duplicate detection</p>
+            </div>
+            <div class="card-content">
+                <div style="display: flex; flex-direction: column; gap: 20px;">
+                    <div style="display: flex; align-items: flex-start; gap: 16px;">
+                        <div class="metric-icon primary" style="flex-shrink: 0;">
+                            <span class="material-icons">tune</span>
+                        </div>
+                        <div>
+                            <h4 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600;">Similarity Threshold</h4>
+                            <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px; line-height: 1.4;">
+                                Lower values (10-20 pts) catch more potential duplicates but may include false positives. 
+                                Higher values (40-60 pts) are more precise but may miss legitimate duplicates.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; align-items: flex-start; gap: 16px;">
+                        <div class="metric-icon success" style="flex-shrink: 0;">
+                            <span class="material-icons">search</span>
+                        </div>
+                        <div>
+                            <h4 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600;">Search Score</h4>
+                            <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px; line-height: 1.4;">
+                                Atlas Search relevance score from text matching. Higher values require better textual similarity. 
+                                Typically 0.0-50.0 range.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; align-items: flex-start; gap: 16px;">
+                        <div class="metric-icon warning" style="flex-shrink: 0;">
+                            <span class="material-icons">psychology</span>
+                        </div>
+                        <div>
+                            <h4 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600;">Confidence Levels</h4>
+                            <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px; line-height: 1.4;">
+                                Visual indicators help customer support prioritize reviews. High confidence matches should be reviewed first.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
 <script>
+function toggleDemoMode() {
+    const checkbox = document.getElementById('demo_mode');
+    const toggle = document.querySelector('.demo-toggle-switch');
+    
+    checkbox.checked = !checkbox.checked;
+    toggle.classList.toggle('active', checkbox.checked);
+}
+
 function resetSettings() {
     if (confirm('Reset all settings to default values? This cannot be undone.')) {
         fetch('{{ url_for("reset_settings") }}', {
@@ -172,14 +339,48 @@ document.addEventListener('DOMContentLoaded', function() {
         const percentage = (similarity / 1.6).toFixed(1);
         
         // Update preview values
-        document.querySelector('.preview-grid .preview-item:nth-child(1) .preview-value')
-            .textContent = `${similarity} pts (${percentage}%)`;
-        document.querySelector('.preview-grid .preview-item:nth-child(2) .preview-value')
-            .textContent = searchScoreInput.value || '0.0';
+        const previewSimilarity = document.getElementById('preview-similarity');
+        const previewSearchScore = document.getElementById('preview-search-score');
+        
+        if (previewSimilarity) {
+            previewSimilarity.textContent = `${similarity} pts (${percentage}%)`;
+        }
+        if (previewSearchScore) {
+            previewSearchScore.textContent = searchScoreInput.value || '0.0';
+        }
     }
     
     similarityInput.addEventListener('input', updatePreview);
     searchScoreInput.addEventListener('input', updatePreview);
+    
+    // Form validation
+    const form = document.querySelector('form[method="POST"]');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const highThreshold = parseInt(document.getElementById('high_confidence_threshold').value);
+            const mediumThreshold = parseInt(document.getElementById('medium_confidence_threshold').value);
+            
+            if (mediumThreshold >= highThreshold) {
+                e.preventDefault();
+                alert('Medium confidence threshold must be less than high confidence threshold.');
+                return false;
+            }
+        });
+    }
 });
 </script>
+
+<!-- Custom CSS for demo toggle in settings -->
+<style>
+.demo-toggle-switch {
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .grid-2 {
+        grid-template-columns: 1fr !important;
+    }
+}
+</style>
+
 {% endblock %}

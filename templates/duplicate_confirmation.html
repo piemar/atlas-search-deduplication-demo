@@ -2,88 +2,136 @@
 
 {% block title %}Duplicate Alert - Customer Support System{% endblock %}
 
+{% block page_title %}Potential Duplicate Detected{% endblock %}
+
 {% block content %}
+
+<!-- Page Header -->
 <div class="page-header">
-    <div class="alert-header">
-        <div class="alert-icon">⚠️</div>
-        <div class="alert-text">
-            <h1>Potential Duplicate Detected</h1>
-            <p class="subtitle">Found existing customers that may match this record. Please review and choose how to proceed.</p>
+    <div class="page-header-content">
+        <div class="page-header-main">
+            <div style="display: flex; align-items: center; gap: var(--spacing-2); margin-bottom: var(--spacing-1);">
+                <span class="material-icons" style="color: var(--warning-500); font-size: 32px;">warning</span>
+                <h1 class="page-title">Potential Duplicate Detected</h1>
+            </div>
+            <p class="page-subtitle">Found existing customers that may match this record. Please review and choose how to proceed.</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="{{ url_for('customer_management') }}" class="btn btn-outlined">
+                <span class="material-icons">arrow_back</span>
+                Back to Add Customer
+            </a>
         </div>
     </div>
 </div>
 
-<div class="duplicate-alert-container">
-    <div class="customer-info-section">
-        <h3>{{ "Adding" if action == "add" else "Updating" }} Customer Information</h3>
-        <div class="customer-card">
-            <div class="customer-details">
-                <div class="detail-item">
-                    <strong>Name:</strong> {{ customer_data.first_name }} {{ customer_data.last_name }}
-                </div>
-                <div class="detail-item">
-                    <strong>Email:</strong> {{ customer_data.email or 'Not provided' }}
-                </div>
-                <div class="detail-item">
-                    <strong>Phone:</strong> {{ customer_data.phone or 'Not provided' }}
-                </div>
-                {% if customer_data.address %}
-                <div class="detail-item">
-                    <strong>Address:</strong> {{ customer_data.address }}
-                </div>
-                {% endif %}
+<!-- Customer Information Card -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons">{{ "person_add" if action == "add" else "edit" }}</span>
+            {{ "Adding" if action == "add" else "Updating" }} Customer Information
+        </h2>
+        <p class="card-subtitle">The customer details you {{ "entered" if action == "add" else "are updating" }}</p>
+    </div>
+    <div class="card-content">
+        <div class="grid-2">
+            <div class="comparison-field">
+                <span class="comparison-field-label">Name:</span>
+                <span class="comparison-field-value">{{ customer_data.first_name }} {{ customer_data.last_name }}</span>
             </div>
+            <div class="comparison-field">
+                <span class="comparison-field-label">Email:</span>
+                <span class="comparison-field-value">{{ customer_data.email or 'Not provided' }}</span>
+            </div>
+            <div class="comparison-field">
+                <span class="comparison-field-label">Phone:</span>
+                <span class="comparison-field-value">{{ customer_data.phone or 'Not provided' }}</span>
+            </div>
+            {% if customer_data.address %}
+            <div class="comparison-field">
+                <span class="comparison-field-label">Address:</span>
+                <span class="comparison-field-value">{{ customer_data.address }}</span>
+            </div>
+            {% endif %}
         </div>
     </div>
-    
-    <div class="duplicates-section">
-        <h3>Potential Duplicates Found</h3>
-        
+</div>
+
+<!-- Potential Duplicates -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons">content_copy</span>
+            Potential Duplicates Found
+        </h2>
+        <p class="card-subtitle">Review these existing customers that may match your entry</p>
+    </div>
+    <div class="card-content">
         {% for duplicate in duplicates %}
-        <div class="duplicate-match">
-            <div class="match-header">
-                <div class="match-confidence">
-                    <span class="confidence-badge confidence-{{ duplicate.confidence.class }}">
-                        {{ duplicate.confidence.icon }} {{ duplicate.similarity_score }}% Match
-                    </span>
-                </div>
-                <div class="match-actions">
-                    <button class="btn btn-small btn-outline" 
-                            onclick="selectExistingCustomer('{{ duplicate._id }}', '{{ duplicate.first_name }} {{ duplicate.last_name }}')">
-                        Use This Record
-                    </button>
+        <div class="card mb-3 duplicate-item">
+            <div class="card-header">
+                <div class="card-header-content">
+                    <div class="card-header-main">
+                        <h3 class="card-title">
+                            <span class="material-icons">person</span>
+                            {{ duplicate.first_name }} {{ duplicate.last_name }}
+                        </h3>
+                        <div class="confidence-badge {{ 'high' if duplicate.similarity_score > 70 else ('medium' if duplicate.similarity_score > 40 else 'low') }}">
+                            {{ duplicate.similarity_score }}% Match
+                            {% if duplicate.similarity_score > 70 %}
+                            • High Confidence
+                            {% elif duplicate.similarity_score > 40 %}
+                            • Possible Match
+                            {% else %}
+                            • Worth Reviewing
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="card-header-actions">
+                        <button class="btn btn-contained" 
+                                onclick="selectExistingCustomer('{{ duplicate._id }}', '{{ duplicate.first_name }} {{ duplicate.last_name }}')">
+                            <span class="material-icons">check</span>
+                            Use This Record
+                        </button>
+                    </div>
                 </div>
             </div>
-            
-            <div class="match-details">
-                <div class="detail-comparison">
-                    <div class="detail-item">
-                        <strong>Customer ID:</strong> <span class="customer-id">{{ duplicate._id }}</span>
+            <div class="card-content">
+                <div class="grid-2">
+                    <div class="comparison-field">
+                        <span class="comparison-field-label">Customer ID:</span>
+                        <span class="comparison-field-value" style="font-family: var(--font-family-mono);">{{ duplicate._id }}</span>
                     </div>
-                    <div class="detail-item">
-                        <strong>Name:</strong> {{ duplicate.first_name }} {{ duplicate.last_name }}
+                    <div class="comparison-field">
+                        <span class="comparison-field-label">Name:</span>
+                        <span class="comparison-field-value">{{ duplicate.first_name }} {{ duplicate.last_name }}</span>
                     </div>
-                    <div class="detail-item">
-                        <strong>Email:</strong> {{ duplicate.email }}
+                    <div class="comparison-field">
+                        <span class="comparison-field-label">Email:</span>
+                        <span class="comparison-field-value">{{ duplicate.email or 'Not provided' }}</span>
                     </div>
-                    <div class="detail-item">
-                        <strong>Phone:</strong> {{ duplicate.phone }}
-                    </div>
-                    <div class="detail-item">
-                        <strong>Record Type:</strong> 
-                        <span class="record-type record-type-{{ duplicate.record_type }}">
-                            {{ duplicate.record_type.title() }}
-                        </span>
+                    <div class="comparison-field">
+                        <span class="comparison-field-label">Phone:</span>
+                        <span class="comparison-field-value">{{ duplicate.phone or 'Not provided' }}</span>
                     </div>
                 </div>
             </div>
         </div>
         {% endfor %}
     </div>
-    
-    <div class="action-section">
-        <h3>What would you like to do?</h3>
-        
+</div>
+
+<!-- Action Options -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons">help</span>
+            What would you like to do?
+        </h2>
+        <p class="card-subtitle">Choose how to handle this potential duplicate customer</p>
+    </div>
+    <div class="card-content">
         <form method="POST" action="{{ url_for('confirm_customer_action') }}" id="actionForm">
             <!-- Hidden fields to preserve customer data -->
             <input type="hidden" name="action" value="{{ action }}">
@@ -98,31 +146,52 @@
             <input type="hidden" name="choice" id="choice">
             <input type="hidden" name="existing_customer_id" id="existing_customer_id">
             
-            <div class="action-options">
-                <div class="action-card" onclick="setChoice('proceed')">
-                    <div class="action-icon">➕</div>
-                    <h4>Proceed Anyway</h4>
-                    <p>These are different customers. {{ "Add" if action == "add" else "Update" }} as planned.</p>
-                    <div class="action-button">
-                        <span class="btn btn-primary">Continue</span>
+            <div class="grid-3">
+                <div class="card action-card" onclick="setChoice('proceed')" style="cursor: pointer;">
+                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
+                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
+                            <span class="material-icons" style="font-size: 48px; color: var(--success-500);">add_circle</span>
+                        </div>
+                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Proceed Anyway</h4>
+                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
+                            These are different customers. {{ "Add" if action == "add" else "Update" }} as planned.
+                        </p>
+                        <div class="btn btn-contained">
+                            <span class="material-icons">arrow_forward</span>
+                            Continue
+                        </div>
                     </div>
                 </div>
                 
-                <div class="action-card" onclick="showExistingSelection()">
-                    <div class="action-icon">👤</div>
-                    <h4>Use Existing Record</h4>
-                    <p>This customer already exists. Use one of the existing records instead.</p>
-                    <div class="action-button">
-                        <span class="btn btn-outline">Select Existing</span>
+                <div class="card action-card" onclick="showExistingSelection()" style="cursor: pointer;">
+                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
+                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
+                            <span class="material-icons" style="font-size: 48px; color: var(--primary-500);">person</span>
+                        </div>
+                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Use Existing Record</h4>
+                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
+                            This customer already exists. Use one of the existing records instead.
+                        </p>
+                        <div class="btn btn-outlined">
+                            <span class="material-icons">check_circle</span>
+                            Select Existing
+                        </div>
                     </div>
                 </div>
                 
-                <div class="action-card" onclick="setChoice('merge')">
-                    <div class="action-icon">🔄</div>
-                    <h4>Merge Information</h4>
-                    <p>Combine information from existing and new records.</p>
-                    <div class="action-button">
-                        <span class="btn btn-secondary">Merge Records</span>
+                <div class="card action-card" onclick="setChoice('merge')" style="cursor: pointer;">
+                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
+                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
+                            <span class="material-icons" style="font-size: 48px; color: var(--warning-500);">merge</span>
+                        </div>
+                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Merge Information</h4>
+                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
+                            Combine information from existing and new records.
+                        </p>
+                        <div class="btn btn-outlined" style="background: var(--warning-50); color: var(--warning-700); border-color: var(--warning-200);">
+                            <span class="material-icons">sync</span>
+                            Merge Records
+                        </div>
                     </div>
                 </div>
             </div>
@@ -146,23 +215,49 @@ function selectExistingCustomer(customerId, customerName) {
 }
 
 function showExistingSelection() {
-    alert('Click "Use This Record" button next to the customer you want to use.');
-}
-
-// Make action cards clickable
-document.addEventListener('DOMContentLoaded', function() {
-    const actionCards = document.querySelectorAll('.action-card');
-    actionCards.forEach(card => {
-        card.addEventListener('mouseenter', function() {
-            this.style.transform = 'translateY(-2px)';
-            this.style.boxShadow = '0 4px 15px rgba(0,0,0,0.1)';
+    const existingButtons = document.querySelectorAll('[onclick*="selectExistingCustomer"]');
+    if (existingButtons.length > 0) {
+        // Highlight existing customer buttons briefly
+        existingButtons.forEach(btn => {
+            btn.style.animation = 'pulse 1s ease-in-out 3';
         });
         
-        card.addEventListener('mouseleave', function() {
-            this.style.transform = 'translateY(0)';
-            this.style.boxShadow = '0 2px 10px rgba(0,0,0,0.1)';
-        });
-    });
-});
+        // Show a more helpful message
+        const message = existingButtons.length === 1 
+            ? 'Click the "Use This Record" button above to select the existing customer.'
+            : `Click one of the ${existingButtons.length} "Use This Record" buttons above to select an existing customer.`;
+        
+        // Create a temporary notification
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--primary-500);
+            color: white;
+            padding: 16px 24px;
+            border-radius: 8px;
+            box-shadow: var(--elevation-4);
+            z-index: 1000;
+            animation: slideIn 0.3s ease-out;
+        `;
+        notification.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="material-icons">info</span>
+                <span>${message}</span>
+            </div>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Remove notification after 4 seconds
+        setTimeout(() => {
+            notification.style.animation = 'slideOut 0.3s ease-in forwards';
+            setTimeout(() => document.body.removeChild(notification), 300);
+        }, 4000);
+    } else {
+        alert('No existing customers found to select from.');
+    }
+}
 </script>
 {% endblock %}

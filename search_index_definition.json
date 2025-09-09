@@ -2,25 +2,25 @@
   "mappings": {
     "dynamic": true,
     "fields": {
-      "first_name": {
+      "FirstName": {
         "type": "string",
         "analyzer": "lucene.standard",
         "searchAnalyzer": "lucene.standard"
       },
-      "last_name": {
+      "LastName": {
         "type": "string",
         "analyzer": "lucene.standard",
         "searchAnalyzer": "lucene.standard"
       },
-      "email": {
+      "Email": {
         "type": "string",
         "analyzer": "lucene.keyword"
       },
-      "phone": {
+      "Phone": {
         "type": "string",
         "analyzer": "lucene.keyword"
       },
-      "address": {
+      "FormattedPostalAddressDescription": {
         "type": "string",
         "analyzer": "lucene.english"
       }
