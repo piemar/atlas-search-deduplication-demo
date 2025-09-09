@@ -3,6 +3,8 @@
 .env.local
 .env.production
 .env.*.local
+terraform/.terraform/
+terraform/.terraform.lock.hcl
 # Python
 __pycache__/
 *.py[cod]
