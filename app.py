@@ -4,6 +4,8 @@ from flask import Flask, render_template, request, jsonify, flash, redirect, url
 from pymongo import MongoClient
 from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError
 from dotenv import load_dotenv
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 # Import ObjectId with fallback handling
 try:
@@ -20,6 +22,41 @@ load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv('FLASK_SECRET_KEY', 'your-secret-key-change-this')
+
+# Track application start time for uptime monitoring
+import time
+app.start_time = time.time()
+
+# Initialize rate limiter
+limiter = Limiter(
+    app=app,
+    key_func=get_remote_address,
+    default_limits=["1000 per day", "100 per hour"],  # Global limits
+    headers_enabled=True,  # Include rate limit headers in responses
+    retry_after="http-date"  # Include Retry-After header
+)
+
+# Rate limiting error handler
+@app.errorhandler(429)
+def ratelimit_handler(e):
+    """Handle rate limit exceeded errors"""
+    logger.warning(
+        "Rate limit exceeded",
+        remote_addr=get_remote_address(),
+        limit=str(e.limit),
+        retry_after=e.retry_after
+    )
+    
+    # Return JSON for API endpoints, HTML for web endpoints
+    if request.path.startswith('/api/'):
+        return jsonify({
+            'error': 'Rate limit exceeded',
+            'message': f'Too many requests. Limit: {e.limit}',
+            'retry_after': e.retry_after
+        }), 429
+    else:
+        flash(f'Rate limit exceeded. Please wait {e.retry_after} seconds before trying again.', 'warning')
+        return redirect(request.referrer or url_for('index')), 429
 
 # Default threshold settings
 DEFAULT_SETTINGS = {
@@ -44,12 +81,84 @@ def update_settings(new_settings):
     session['settings'] = settings
     return settings
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+# Import structured logging
+import structlog
+from logging.handlers import RotatingFileHandler
+import sys
+
+def setup_logging():
+    """Setup structured logging for both development and production"""
+    # Determine if we're in production
+    is_production = os.getenv('FLASK_ENV') != 'development'
+    log_level = logging.WARNING if os.getenv('LOG_LEVEL') == 'WARNING' else logging.INFO
+    
+    # Configure structlog
+    structlog.configure(
+        processors=[
+            structlog.stdlib.filter_by_level,
+            structlog.stdlib.add_logger_name,
+            structlog.stdlib.add_log_level,
+            structlog.stdlib.PositionalArgumentsFormatter(),
+            structlog.processors.TimeStamper(fmt="iso"),
+            structlog.processors.StackInfoRenderer(),
+            structlog.processors.format_exc_info,
+            structlog.processors.UnicodeDecoder(),
+            structlog.dev.ConsoleRenderer() if not is_production
+            else structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.stdlib.BoundLogger,
+        logger_factory=structlog.stdlib.LoggerFactory(),
+        cache_logger_on_first_use=True,
+    )
+    
+    # Configure standard logging
+    root_logger = logging.getLogger()
+    root_logger.setLevel(log_level)
+    
+    # Remove default handlers
+    for handler in root_logger.handlers[:]:
+        root_logger.removeHandler(handler)
+    
+    # Console handler
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_formatter = logging.Formatter(
+        '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
+    console_handler.setFormatter(console_formatter)
+    root_logger.addHandler(console_handler)
+    
+    # File handler for production
+    if is_production:
+        # Create logs directory if it doesn't exist
+        os.makedirs('logs', exist_ok=True)
+        
+        file_handler = RotatingFileHandler(
+            'logs/atlas_search.log',
+            maxBytes=10*1024*1024,  # 10MB
+            backupCount=10
+        )
+        file_formatter = logging.Formatter(
+            '%(asctime)s %(levelname)s %(name)s %(process)d %(thread)d %(pathname)s:%(lineno)d - %(message)s'
+        )
+        file_handler.setFormatter(file_formatter)
+        file_handler.setLevel(log_level)
+        root_logger.addHandler(file_handler)
+        
+        # Error file handler
+        error_handler = RotatingFileHandler(
+            'logs/atlas_search_errors.log',
+            maxBytes=10*1024*1024,  # 10MB
+            backupCount=5
+        )
+        error_handler.setFormatter(file_formatter)
+        error_handler.setLevel(logging.ERROR)
+        root_logger.addHandler(error_handler)
+
+# Setup logging
+setup_logging()
+
+# Create structured logger
+logger = structlog.get_logger(__name__)
 
 # Configuration from environment variables
 MONGODB_URI = os.getenv('MONGODB_URI')
@@ -61,10 +170,57 @@ if not MONGODB_URI:
     logger.error("MONGODB_URI environment variable is required. Please check your .env file.")
     exit(1)
 
-# Global MongoDB client
+# Global MongoDB client with optimized connection pooling
 client = None
 db = None
 collection = None
+
+from contextlib import contextmanager
+from functools import wraps
+
+@contextmanager
+def get_db_connection():
+    """Context manager for database connections with proper cleanup"""
+    temp_client = None
+    try:
+        temp_client = MongoClient(
+            MONGODB_URI,
+            serverSelectionTimeoutMS=5000,
+            connectTimeoutMS=10000,
+            maxPoolSize=50,          # Increase for production
+            minPoolSize=5,
+            maxIdleTimeMS=30000,
+            waitQueueTimeoutMS=5000
+        )
+        temp_db = temp_client[DB_NAME]
+        temp_collection = temp_db[COLLECTION_NAME]
+        yield temp_collection
+    except Exception as e:
+        logger.error(f"Database connection error: {e}")
+        raise
+    finally:
+        if temp_client:
+            temp_client.close()
+
+def with_db_connection(func):
+    """Decorator for functions that need database access"""
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        global collection
+        # Use global connection if available (for performance)
+        if collection is not None:
+            return func(*args, **kwargs)
+        else:
+            # Fallback to context manager for safety
+            with get_db_connection() as temp_collection:
+                # Temporarily set global collection for the function
+                old_collection = collection
+                collection = temp_collection
+                try:
+                    return func(*args, **kwargs)
+                finally:
+                    collection = old_collection
+    return wrapper
 
 def test_database_connection():
     """
@@ -436,13 +592,23 @@ def get_demo_statistics():
         return {}
 
 def init_db():
-    """Initialize MongoDB connection"""
+    """Initialize MongoDB connection with optimized settings"""
     global client, db, collection
     try:
-        client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=5000)
+        # Optimized connection with proper pooling
+        client = MongoClient(
+            MONGODB_URI, 
+            serverSelectionTimeoutMS=5000,
+            connectTimeoutMS=10000,
+            maxPoolSize=50,          # Production-ready pool size
+            minPoolSize=5,
+            maxIdleTimeMS=30000,
+            waitQueueTimeoutMS=5000
+        )
+        
         # Test the connection
         client.server_info()
-        logger.info("Successfully connected to MongoDB")
+        logger.info("Successfully connected to MongoDB with optimized connection pool")
         
         db = client[DB_NAME]
         collection = db[COLLECTION_NAME]
@@ -454,6 +620,10 @@ def init_db():
         else:
             logger.info(f"Collection contains {doc_count} documents")
         
+        # Register cleanup handler
+        import atexit
+        atexit.register(cleanup_db_connections)
+        
         return True
     except (ConnectionFailure, ServerSelectionTimeoutError) as e:
         logger.error(f"Failed to connect to MongoDB: {e}")
@@ -461,6 +631,16 @@ def init_db():
     except Exception as e:
         logger.error(f"Unexpected error: {e}")
         return False
+
+def cleanup_db_connections():
+    """Cleanup database connections on application exit"""
+    global client
+    if client:
+        try:
+            client.close()
+            logger.info("Database connections closed successfully")
+        except Exception as e:
+            logger.error(f"Error closing database connections: {e}")
 
 def calculate_similarity_score(doc1, doc2):
     """
@@ -492,8 +672,8 @@ def calculate_similarity_score(doc1, doc2):
     
     # First Name Matching (40 points max)
     # Exact match gets full points, partial match gets half points
-    first_name_1 = doc1.get("FirstName", "").lower().strip()
-    first_name_2 = doc2.get("FirstName", "").lower().strip()
+    first_name_1 = (doc1.get("FirstName") or "").lower().strip()
+    first_name_2 = (doc2.get("FirstName") or "").lower().strip()
     if first_name_1 and first_name_2:
         if first_name_1 == first_name_2:
             score += 40  # Exact first name match
@@ -502,8 +682,8 @@ def calculate_similarity_score(doc1, doc2):
         
     # Last Name Matching (40 points max)
     # Last names are critical for person identification
-    last_name_1 = doc1.get("LastName", "").lower().strip()
-    last_name_2 = doc2.get("LastName", "").lower().strip()
+    last_name_1 = (doc1.get("LastName") or "").lower().strip()
+    last_name_2 = (doc2.get("LastName") or "").lower().strip()
     if last_name_1 and last_name_2:
         if last_name_1 == last_name_2:
             score += 40  # Exact last name match
@@ -512,8 +692,8 @@ def calculate_similarity_score(doc1, doc2):
     
     # Email Matching (60 points max - highest weight)
     # Email addresses are typically unique identifiers
-    email_1 = doc1.get("Email", "").lower().strip()
-    email_2 = doc2.get("Email", "").lower().strip()
+    email_1 = (doc1.get("Email") or "").lower().strip()
+    email_2 = (doc2.get("Email") or "").lower().strip()
     if email_1 and email_2:
         if email_1 == email_2:
             score += 60  # Exact email match (strongest indicator)
@@ -529,8 +709,8 @@ def calculate_similarity_score(doc1, doc2):
     
     # Phone Number Matching (20 points max)
     # Normalize phone numbers by extracting only digits for comparison
-    phone_1 = ''.join(filter(str.isdigit, doc1.get("Phone", "")))
-    phone_2 = ''.join(filter(str.isdigit, doc2.get("Phone", "")))
+    phone_1 = ''.join(filter(str.isdigit, doc1.get("Phone") or ""))
+    phone_2 = ''.join(filter(str.isdigit, doc2.get("Phone") or ""))
     if phone_1 and phone_2 and phone_1 == phone_2:
         score += 20  # Normalized phone numbers match
     
@@ -569,21 +749,26 @@ def get_confidence_level(score):
         }
     """
     # Get user-configurable thresholds from session settings
-    settings = get_settings()
-    high_threshold = settings['high_confidence_threshold']     # Default: 70%
-    medium_threshold = settings['medium_confidence_threshold'] # Default: 40%
+    try:
+        settings = get_settings()
+        high_threshold = settings['high_confidence_threshold']     # Default: 70%
+        medium_threshold = settings['medium_confidence_threshold'] # Default: 40%
+    except RuntimeError:
+        # Outside of request context (e.g., during testing)
+        high_threshold = DEFAULT_SETTINGS['high_confidence_threshold']     # Default: 70%
+        medium_threshold = DEFAULT_SETTINGS['medium_confidence_threshold'] # Default: 40%
     
     # Convert 160-point score to percentage for threshold comparison
     percentage = (score / 160) * 100
     
-    if percentage > high_threshold:
+    if percentage >= high_threshold:
         return {
             "level": "High Confidence", 
             "class": "high", 
             "icon": "🚨", 
             "description": "Very likely duplicate - immediate merge candidate"
         }
-    elif percentage > medium_threshold:
+    elif percentage >= medium_threshold:
         return {
             "level": "Possible Match", 
             "class": "medium", 
@@ -785,10 +970,21 @@ def find_duplicates_for_customer(customer_data, limit=None):
     
     try:
         # Execute Atlas Search aggregation pipeline
-        logger.info(f"Executing Atlas Search for customer: {customer_data.get('FirstName', '')} {customer_data.get('LastName', '')}")
+        logger.info(
+            "Executing Atlas Search for customer",
+            customer_first_name=customer_data.get('FirstName', ''),
+            customer_last_name=customer_data.get('LastName', ''),
+            search_fields=len([f for f in customer_data.values() if f]),
+            demo_mode=demo_mode
+        )
         search_results = list(collection.aggregate(pipeline))
         search_time = time.time() - search_start
-        logger.info(f"Atlas Search returned {len(search_results)} initial results in {search_time:.3f}s")
+        logger.info(
+            "Atlas Search completed",
+            results_count=len(search_results),
+            search_time_seconds=round(search_time, 3),
+            performance_category="fast" if search_time < 0.1 else "acceptable" if search_time < 0.5 else "slow"
+        )
         
         # Process and enrich results with similarity scoring
         scoring_start = time.time()
@@ -888,21 +1084,44 @@ def find_duplicates_for_customer(customer_data, limit=None):
         
     except Exception as e:
         error_msg = str(e)
-        logger.error(f"Atlas Search query failed: {e}")
-        logger.error(f"Query pipeline: {pipeline}")
+        logger.error(
+            "Atlas Search query failed",
+            error_message=error_msg,
+            customer_data=customer_data,
+            pipeline_stages=len(pipeline),
+            search_time_before_error=time.time() - search_start,
+            exc_info=True
+        )
         
         # Provide more specific error information for debugging
         if "index not found" in error_msg.lower() or "unknown index" in error_msg.lower():
-            logger.error("MongoDB Atlas Search index not found. Please ensure the search index is created.")
+            logger.error(
+                "MongoDB Atlas Search index not found",
+                db_name=DB_NAME,
+                collection_name=COLLECTION_NAME,
+                suggested_action="Create search index using search_index_definition.json"
+            )
             results['error'] = "Search index not configured. Please create the Atlas Search index."
         elif "timeout" in error_msg.lower():
-            logger.error("MongoDB query timeout. Database may be unavailable.")
+            logger.error(
+                "MongoDB query timeout",
+                timeout_type="database_unavailable",
+                suggested_action="Check MongoDB connection and network"
+            )
             results['error'] = "Database timeout. Please check your connection."
         elif "unauthorized" in error_msg.lower() or "authentication" in error_msg.lower():
-            logger.error("MongoDB authentication failed.")
+            logger.error(
+                "MongoDB authentication failed",
+                mongodb_uri_masked=MONGODB_URI[:20] + "***" if len(MONGODB_URI) > 20 else "***",
+                suggested_action="Verify credentials in .env file"
+            )
             results['error'] = "Database authentication failed. Please check your credentials."
         else:
-            logger.error(f"General MongoDB error: {error_msg}")
+            logger.error(
+                "General MongoDB error",
+                error_message=error_msg,
+                error_type="unknown_database_error"
+            )
             results['error'] = f"Database query failed: {error_msg}"
         
         return results
@@ -970,9 +1189,14 @@ def search_customers():
                          stats=stats)
 
 @app.route('/api/search', methods=['POST'])
+@limiter.limit("20 per minute")  # Restrict duplicate searches to prevent abuse
 def api_search():
     """API endpoint for customer duplicate search"""
     try:
+        # Check if request has JSON content type
+        if not request.is_json:
+            return jsonify({'error': 'Content-Type must be application/json'}), 400
+            
         customer_data = request.get_json()
         
         if not customer_data:
@@ -1139,6 +1363,7 @@ def api_get_templates():
     return jsonify({'templates': templates})
 
 @app.route('/api/execute-query', methods=['POST'])
+@limiter.limit("5 per minute")  # Very restrictive for manual query execution
 def execute_query():
     """Execute a MongoDB query or aggregation pipeline manually"""
     if collection is None:
@@ -1274,6 +1499,7 @@ def customer_management():
     return render_template('customer_management.html')
 
 @app.route('/add_customer', methods=['POST'])
+@limiter.limit("10 per minute")  # Prevent customer creation spam
 def add_customer():
     """Add a new customer with duplicate detection"""
     if collection is None:
@@ -1734,7 +1960,7 @@ def merge_records():
 
 @app.route('/health')
 def health_check():
-    """Health check endpoint"""
+    """Basic health check endpoint for load balancers"""
     if collection is not None:
         try:
             count = collection.count_documents({})
@@ -1754,6 +1980,195 @@ def health_check():
             'status': 'unhealthy',
             'database_connected': False
         }), 503
+
+@app.route('/health/detailed')
+def detailed_health_check():
+    """Detailed health check endpoint for monitoring systems"""
+    import time
+    import psutil
+    from datetime import datetime
+    
+    health_status = {
+        'status': 'healthy',
+        'timestamp': datetime.utcnow().isoformat() + 'Z',
+        'version': '1.0.0',
+        'uptime': time.time() - app.start_time if hasattr(app, 'start_time') else 0,
+        'services': {},
+        'system': {},
+        'configuration': {}
+    }
+    
+    # Database health check
+    db_start_time = time.time()
+    try:
+        if collection is not None:
+            # Test basic connectivity
+            total_records = collection.count_documents({})
+            original_records = collection.count_documents({"record_type": "original"})
+            duplicate_records = collection.count_documents({"record_type": "duplicate"})
+            
+            # Test Atlas Search (if available)
+            search_test_start = time.time()
+            try:
+                search_pipeline = [{
+                    "$search": {
+                        "text": {
+                            "query": "test",
+                            "path": "FirstName"
+                        }
+                    }
+                }, {"$limit": 1}]
+                list(collection.aggregate(search_pipeline))
+                search_working = True
+                search_error = None
+            except Exception as search_e:
+                search_working = False
+                search_error = str(search_e)
+            
+            search_test_time = time.time() - search_test_start
+            db_response_time = time.time() - db_start_time
+            
+            health_status['services']['database'] = {
+                'status': 'healthy',
+                'response_time_ms': round(db_response_time * 1000, 2),
+                'total_records': total_records,
+                'original_records': original_records,
+                'duplicate_records': duplicate_records,
+                'duplicate_percentage': round((duplicate_records / total_records * 100), 1) if total_records > 0 else 0,
+                'atlas_search': {
+                    'available': search_working,
+                    'response_time_ms': round(search_test_time * 1000, 2),
+                    'error': search_error
+                }
+            }
+            
+            # Set degraded if search is not working
+            if not search_working:
+                health_status['status'] = 'degraded'
+                
+        else:
+            health_status['services']['database'] = {
+                'status': 'unhealthy',
+                'error': 'Database connection not initialized'
+            }
+            health_status['status'] = 'unhealthy'
+            
+    except Exception as e:
+        health_status['services']['database'] = {
+            'status': 'unhealthy',
+            'error': str(e),
+            'response_time_ms': round((time.time() - db_start_time) * 1000, 2)
+        }
+        health_status['status'] = 'degraded'
+    
+    # System resource health
+    try:
+        memory = psutil.virtual_memory()
+        disk = psutil.disk_usage('/')
+        cpu_percent = psutil.cpu_percent(interval=0.1)
+        
+        health_status['system'] = {
+            'memory': {
+                'used_percent': memory.percent,
+                'available_mb': round(memory.available / (1024 * 1024), 2),
+                'total_mb': round(memory.total / (1024 * 1024), 2)
+            },
+            'disk': {
+                'used_percent': disk.percent,
+                'free_gb': round(disk.free / (1024 * 1024 * 1024), 2),
+                'total_gb': round(disk.total / (1024 * 1024 * 1024), 2)
+            },
+            'cpu': {
+                'used_percent': cpu_percent,
+                'load_average': os.getloadavg() if hasattr(os, 'getloadavg') else None
+            }
+        }
+        
+        # Check for resource warnings
+        if memory.percent > 90:
+            health_status['status'] = 'degraded'
+            health_status['warnings'] = health_status.get('warnings', [])
+            health_status['warnings'].append('High memory usage')
+        
+        if disk.percent > 90:
+            health_status['status'] = 'degraded'
+            health_status['warnings'] = health_status.get('warnings', [])
+            health_status['warnings'].append('Low disk space')
+            
+        if cpu_percent > 90:
+            health_status['status'] = 'degraded'
+            health_status['warnings'] = health_status.get('warnings', [])
+            health_status['warnings'].append('High CPU usage')
+            
+    except Exception as e:
+        health_status['system'] = {
+            'error': f'Failed to get system metrics: {str(e)}'
+        }
+    
+    # Configuration health
+    health_status['configuration'] = {
+        'database_name': DB_NAME,
+        'collection_name': COLLECTION_NAME,
+        'flask_env': os.getenv('FLASK_ENV', 'development'),
+        'rate_limiting_enabled': True,
+        'logging_configured': True,
+        'demo_mode_available': True
+    }
+    
+    # Rate limiting health
+    try:
+        # Check if rate limiter is working
+        rate_limit_status = limiter.check()
+        health_status['services']['rate_limiter'] = {
+            'status': 'healthy',
+            'enabled': True
+        }
+    except Exception as e:
+        health_status['services']['rate_limiter'] = {
+            'status': 'degraded',
+            'enabled': False,
+            'error': str(e)
+        }
+        if health_status['status'] == 'healthy':
+            health_status['status'] = 'degraded'
+    
+    # Return appropriate status code
+    if health_status['status'] == 'healthy':
+        return jsonify(health_status), 200
+    elif health_status['status'] == 'degraded':
+        return jsonify(health_status), 200  # Still operational but with issues
+    else:
+        return jsonify(health_status), 503  # Service unavailable
+
+@app.route('/health/ready')
+def readiness_check():
+    """Kubernetes readiness probe endpoint"""
+    if collection is None:
+        return jsonify({
+            'status': 'not_ready',
+            'reason': 'Database not connected'
+        }), 503
+    
+    try:
+        # Quick database connectivity test
+        collection.find_one()
+        return jsonify({
+            'status': 'ready',
+            'timestamp': time.time()
+        }), 200
+    except Exception as e:
+        return jsonify({
+            'status': 'not_ready',
+            'reason': str(e)
+        }), 503
+
+@app.route('/health/live')
+def liveness_check():
+    """Kubernetes liveness probe endpoint"""
+    return jsonify({
+        'status': 'alive',
+        'timestamp': time.time()
+    }), 200
 
 if __name__ == '__main__':
     if init_db():

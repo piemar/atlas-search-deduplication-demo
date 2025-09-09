@@ -4,9 +4,21 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-faker = "==22.0.0"
+flask = "==3.0.0"
+waitress = "==2.1.2"
 pymongo = "==4.6.0"
 python-dotenv = "==1.0.0"
+faker = "==22.0.0"
+flask-limiter = "==3.5.0"
+gunicorn = "==21.2.0"
+pytest = "==7.4.3"
+pytest-cov = "==4.1.0"
+pytest-flask = "==1.3.0"
+mypy = "==1.8.0"
+black = "==23.12.1"
+flake8 = "==6.1.0"
+structlog = "==23.2.0"
+psutil = "==5.9.6"
 
 [dev-packages]
 
