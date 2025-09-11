@@ -7,6 +7,7 @@ faker==22.0.0
 
 # Production Dependencies
 flask-limiter==3.5.0
+flask-caching==2.1.0
 gunicorn==21.2.0
 
 # Testing Dependencies

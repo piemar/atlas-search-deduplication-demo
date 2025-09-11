@@ -6,6 +6,9 @@ from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError
 from dotenv import load_dotenv
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from flask_caching import Cache
+from datetime import datetime, timedelta
+from functools import wraps
 
 # Import ObjectId with fallback handling
 try:
@@ -22,6 +25,14 @@ load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv('FLASK_SECRET_KEY', 'your-secret-key-change-this')
+
+# Configure caching
+app.config['CACHE_TYPE'] = os.getenv('CACHE_TYPE', 'SimpleCache')  # In-memory cache
+app.config['CACHE_DEFAULT_TIMEOUT'] = int(os.getenv('CACHE_DEFAULT_TIMEOUT', '300'))  # 5 minutes
+app.config['CACHE_THRESHOLD'] = int(os.getenv('CACHE_THRESHOLD', '500'))  # Max cached items
+
+# Initialize cache
+cache = Cache(app)
 
 # Track application start time for uptime monitoring
 import time
@@ -964,7 +975,13 @@ def find_duplicates_for_customer(customer_data, limit=None):
                 "search_score": {"$meta": "searchScore"}
             }
         },
-        {"$limit": limit * 3},  # Get extra results for filtering (increased for better demo)
+            {
+                # Server-side filtering by minimum search score to reduce network transfer
+                "$match": {
+                    "search_score": {"$gte": settings['search_score_threshold']}
+                }
+            },
+            {"$limit": min(limit * 2, 50)},  # Optimized: reduced over-fetching from 3x to 2x, capped at 50
         {"$sort": {"search_score": -1}}  # Sort by Atlas Search relevance
     ]
     
@@ -1137,10 +1154,13 @@ def index():
     
     # Always get basic stats for homepage, enhanced stats in demo mode
     if demo_mode:
+        logger.info("Demo Mode Start: get_demo_statistics")
         stats = get_demo_statistics()
     else:
+        logger.info("Not Demo Mode Start: get_basic_statistics")
         stats = get_basic_statistics()
-    
+        
+    logger.info("Render Template Index")
     return render_template('index.html', 
                          templates=templates,
                          demo_mode=demo_mode,
@@ -1551,6 +1571,10 @@ def add_customer():
         customer_data['created_by'] = 'customer_support'
         
         result = collection.insert_one(customer_data)
+        
+        # Invalidate statistics cache since we added new data
+        invalidate_statistics_cache()
+        
         flash(f'Customer {customer_data["FirstName"]} {customer_data["LastName"]} added successfully!', 'success')
         
         return redirect(url_for('search_consumer_by_id', consumer_id=str(result.inserted_id)))
@@ -1637,6 +1661,9 @@ def update_customer(consumer_id):
             {'$set': customer_data}
         )
         
+        # Invalidate statistics cache since we updated data
+        invalidate_statistics_cache()
+        
         flash(f'Customer {customer_data["FirstName"]} {customer_data["LastName"]} updated successfully!', 'success')
         return redirect(url_for('search_consumer_by_id', consumer_id=consumer_id))
         
@@ -1680,6 +1707,10 @@ def confirm_customer_action():
                 customer_data['confirmed_not_duplicate'] = True
                 
                 result = collection.insert_one(customer_data)
+                
+                # Invalidate statistics cache since we added new data
+                invalidate_statistics_cache()
+                
                 flash(f'Customer {customer_data["FirstName"]} {customer_data["LastName"]} added (confirmed not a duplicate).', 'success')
                 return redirect(url_for('search_consumer_by_id', consumer_id=str(result.inserted_id)))
                 
@@ -1698,6 +1729,9 @@ def confirm_customer_action():
                     {'_id': object_id},
                     {'$set': customer_data}
                 )
+                
+                # Invalidate statistics cache since we updated data
+                invalidate_statistics_cache()
                 
                 flash(f'Customer {customer_data["FirstName"]} {customer_data["LastName"]} updated (confirmed not a duplicate).', 'success')
                 return redirect(url_for('search_consumer_by_id', consumer_id=customer_id))
@@ -1947,6 +1981,9 @@ def merge_records():
             logger.error(f"Failed to delete duplicate record {duplicate_id}")
             return jsonify({'success': False, 'error': 'Failed to remove duplicate record'}), 500
         
+        # Invalidate statistics cache since we merged/deleted records
+        invalidate_statistics_cache()
+        
         logger.info(f"Successfully merged records {original_id} and {duplicate_id}")
         return jsonify({
             'success': True, 
@@ -2169,6 +2206,138 @@ def liveness_check():
         'status': 'alive',
         'timestamp': time.time()
     }), 200
+
+@app.route('/api/cache/stats')
+def cache_stats():
+    """Get cache statistics and health information"""
+    try:
+        cache_info = {
+            'cache_type': app.config.get('CACHE_TYPE', 'Unknown'),
+            'default_timeout': app.config.get('CACHE_DEFAULT_TIMEOUT', 300),
+            'threshold': app.config.get('CACHE_THRESHOLD', 500),
+            'status': 'healthy'
+        }
+        
+        # Test cache functionality
+        test_key = '_cache_health_test'
+        test_value = {'timestamp': time.time(), 'test': True}
+        
+        try:
+            cache.set(test_key, test_value, timeout=10)
+            retrieved = cache.get(test_key)
+            cache.delete(test_key)
+            
+            if retrieved and retrieved.get('test') is True:
+                cache_info['read_write_test'] = 'passed'
+            else:
+                cache_info['read_write_test'] = 'failed'
+                cache_info['status'] = 'degraded'
+        except Exception as e:
+            cache_info['read_write_test'] = 'failed'
+            cache_info['test_error'] = str(e)
+            cache_info['status'] = 'unhealthy'
+        
+        # Add cache key information
+        cached_keys = ['basic_stats', 'demo_stats']
+        cache_info['monitored_keys'] = {}
+        
+        for key in cached_keys:
+            try:
+                value = cache.get(key)
+                cache_info['monitored_keys'][key] = {
+                    'cached': value is not None,
+                    'last_updated': value.get('last_updated') if value else None,
+                    'cache_status': value.get('cache_status') if value else 'not_cached'
+                }
+            except:
+                cache_info['monitored_keys'][key] = {
+                    'cached': False,
+                    'error': 'cache_access_failed'
+                }
+        
+        status_code = 200 if cache_info['status'] == 'healthy' else 503
+        return jsonify(cache_info), status_code
+        
+    except Exception as e:
+        return jsonify({
+            'status': 'error',
+            'error': str(e),
+            'cache_available': False
+        }), 500
+
+@app.route('/api/cache/clear', methods=['POST'])
+@limiter.limit("5 per minute")  # Restrict cache clearing
+def clear_cache():
+    """Clear specific cache keys or all cache"""
+    try:
+        data = request.get_json() or {}
+        keys_to_clear = data.get('keys', [])
+        clear_all = data.get('clear_all', False)
+        
+        cleared_keys = []
+        errors = []
+        
+        if clear_all:
+            try:
+                cache.clear()
+                logger.info("All cache cleared by user request")
+                return jsonify({
+                    'success': True,
+                    'message': 'All cache cleared successfully',
+                    'action': 'clear_all'
+                })
+            except Exception as e:
+                logger.error(f"Failed to clear all cache: {e}")
+                return jsonify({
+                    'success': False,
+                    'error': 'Failed to clear all cache',
+                    'details': str(e)
+                }), 500
+        
+        # Clear specific keys
+        default_keys = ['basic_stats', 'demo_stats'] if not keys_to_clear else []
+        keys_to_process = keys_to_clear or default_keys
+        
+        for key in keys_to_process:
+            try:
+                cache.delete(key)
+                cleared_keys.append(key)
+                logger.info(f"Cache key '{key}' cleared by user request")
+            except Exception as e:
+                error_msg = f"Failed to clear key '{key}': {str(e)}"
+                errors.append(error_msg)
+                logger.error(error_msg)
+        
+        if errors:
+            return jsonify({
+                'success': False,
+                'cleared_keys': cleared_keys,
+                'errors': errors,
+                'message': f'Partial success: {len(cleared_keys)} keys cleared, {len(errors)} errors'
+            }), 207  # Multi-status
+        else:
+            return jsonify({
+                'success': True,
+                'cleared_keys': cleared_keys,
+                'message': f'Successfully cleared {len(cleared_keys)} cache keys'
+            })
+            
+    except Exception as e:
+        logger.error(f"Cache clear endpoint error: {e}")
+        return jsonify({
+            'success': False,
+            'error': 'Cache clear operation failed',
+            'details': str(e)
+        }), 500
+
+def invalidate_statistics_cache():
+    """Helper function to invalidate statistics cache when data changes"""
+    try:
+        cache.delete('basic_stats')
+        cache.delete('demo_stats')
+        logger.debug("Statistics cache invalidated due to data change")
+    except Exception as e:
+        logger.warning(f"Failed to invalidate statistics cache: {e}")
 
 if __name__ == '__main__':
     if init_db():
