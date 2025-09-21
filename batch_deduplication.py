@@ -121,8 +121,7 @@ def find_duplicates_batch_optimized(collection, documents, processed_ids):
                 {
                     "$search": {
                         "compound": {
-                            "should": search_conditions,
-                            "minimumShouldMatch": 1
+                            "should": search_conditions
                         }
                     }
                 },
@@ -259,8 +258,7 @@ def find_duplicates_individual(collection, documents, processed_ids):
                 {
                     "$search": {
                         "compound": {
-                            "should": search_conditions,
-                            "minimumShouldMatch": 1
+                            "should": search_conditions
                         }
                     }
                 },

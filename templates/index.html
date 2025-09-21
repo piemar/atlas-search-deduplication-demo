@@ -765,8 +765,11 @@ function fillTemplateFromCard(templateCard) {
 }
 
 function executeAtlasSearchQuery() {
-    if (!currentAtlasSearchData) {
-        alert('Please enter search criteria first');
+    // Get pipeline from the CodeMirror editor instead of form data
+    const pipeline = getAtlasSearchPipelineFromEditor('query-preview-editor');
+    
+    if (!pipeline) {
+        alert('Please check the JSON syntax in the query editor');
         return;
     }
     
@@ -787,7 +790,7 @@ function executeAtlasSearchQuery() {
         },
         body: JSON.stringify({
             type: 'aggregate',
-            pipeline: currentAtlasSearchData.pipeline,
+            pipeline: pipeline,
             include_explain: includeExplain
         })
     })

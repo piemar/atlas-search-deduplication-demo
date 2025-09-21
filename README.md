@@ -1,14 +1,30 @@
-# MongoDB Atlas Search Customer Deduplication Demo
+# MongoDB Atlas Search Customer Deduplication Platform v2.0
+## Enterprise-Ready Intelligent Duplicate Detection System
 
-A comprehensive demonstration of **MongoDB Atlas Search** for intelligent customer record deduplication, designed for enterprise customer support environments. This demo showcases advanced fuzzy matching, similarity scoring, and professional UI components for managing duplicate customer records.
+A comprehensive, production-grade **MongoDB Atlas Search** platform for intelligent customer record deduplication, designed for enterprise customer support and data quality management. Features advanced fuzzy matching, similarity scoring, professional UI, REST APIs, and enterprise architecture patterns.
 
-## 🎯 **Key Business Value**
+## 🏆 **Enterprise Features**
 
-- **Reduce customer support friction** by instantly identifying duplicate records during calls
-- **Improve data quality** with intelligent fuzzy matching that handles real-world typos
-- **Increase agent efficiency** with confidence-based duplicate categorization
-- **Minimize false positives** through advanced similarity scoring algorithms
-- **Scale enterprise workloads** with MongoDB Atlas Search performance
+### **✅ Production Architecture**
+- **Modular Design** - Clean separation of concerns with dependency injection
+- **Enterprise Security** - Secrets management, input validation, SQL injection protection  
+- **API-First Design** - Comprehensive REST API with OpenAPI documentation
+- **Scalable Infrastructure** - Connection pooling, caching, rate limiting
+- **Monitoring Ready** - Structured logging, health checks, performance metrics
+
+### **✅ Advanced Duplicate Detection**
+- **Multi-field Atlas Search** - Compound fuzzy queries across all customer fields
+- **Intelligent Scoring** - 160-point weighted similarity algorithm
+- **Business Confidence Levels** - High (>70%), Possible (40-70%), Worth Reviewing (<40%)
+- **Real-time Prevention** - Duplicate detection during record creation
+- **Batch Processing** - Large-scale data cleanup capabilities
+
+### **✅ Professional Customer Management**
+- **Interactive Web Interface** - Modern responsive design for customer support
+- **Side-by-side Comparison** - Field-level duplicate analysis with merge workflows  
+- **Template-based Searches** - Pre-loaded examples for demos and training
+- **Configurable Thresholds** - Business-specific confidence settings
+- **Audit Trails** - Complete logging of all merge and update operations
 
 ## 🚀 **Features**
 
@@ -55,73 +71,105 @@ Easily enable/disable demo features via:
 - 🎯 **Performance Benchmarks** - Impressive speed metrics for large datasets
 - 🎯 **Business ROI Calculations** - Automatic savings estimates based on duplicate reduction
 
-## 📋 **Quick Start**
+## 🚀 **Quick Start Guide**
 
-### **1. Prerequisites**
-- MongoDB Atlas cluster with M10+ tier (for Atlas Search)
-- Python 3.8+ environment
-- 10,000+ customer records for realistic demonstration
+### **Prerequisites**
+- **Python 3.9+** (recommended: Python 3.11)
+- **MongoDB Atlas M10+** tier with Atlas Search enabled
+- **Redis** (optional, for production caching and rate limiting)
 
-### **2. Environment Setup**
+### **1. Installation**
 ```bash
-# Clone and navigate to repository
+# Clone repository
 git clone <repository-url>
 cd atlas-search-deduplication-demo
 
-# Quick environment setup
+# Choose your version: refactored (recommended) or original
+python refactored_app.py    # Enterprise-ready modular version
+# OR
+python app.py               # Original monolithic version (deprecated)
+```
+
+### **2. Environment Setup**
+```bash
+# Quick setup with validation
 ./setup_env.sh
 
-# Manual setup (alternative)
+# Manual setup
 cp env.example .env
 # Edit .env with your MongoDB Atlas connection string
 ```
 
-### **3. Configure MongoDB Atlas Search Index**
-Create a search index named `dedup_index` on your `dedup_demo.consumers` collection using:
+### **3. Generate Sample Data**
+```bash
+# Install dependencies
+pip install -r requirements-refactored.txt
 
-```json
-{
-  "mappings": {
-    "dynamic": true,
-    "fields": {
-      "first_name": {
-        "type": "string",
-        "analyzer": "lucene.standard",
-        "searchAnalyzer": "lucene.standard"
-      },
-      "last_name": {
-        "type": "string", 
-        "analyzer": "lucene.standard",
-        "searchAnalyzer": "lucene.standard"
-      },
-      "email": {
-        "type": "string",
-        "analyzer": "lucene.keyword"
-      },
-      "phone": {
-        "type": "string",
-        "analyzer": "lucene.keyword"
-      },
-      "address": {
-        "type": "string",
-        "analyzer": "lucene.english"
-      }
-    }
-  }
-}
+# Generate realistic customer data with duplicates
+python gen.py --num-records 100000 --duplicate-pct 0.15
+
+# Quick test with smaller dataset
+python gen.py --num-records 10000 --duplicate-pct 0.2
 ```
 
-### **4. Install Dependencies & Generate Data**
+### **4. Configure Atlas Search Index**
+Create an Atlas Search index on your collection using the provided definition:
 ```bash
-pip install -r requirements.txt
-python data_generator.py  # Creates 10K records with 20% realistic duplicates
+# Use the provided index configuration
+cat search_index_definition.json
+# Apply this in MongoDB Atlas UI or via API
 ```
 
 ### **5. Launch Application**
 ```bash
-python run_webapp.py
+# Refactored enterprise version (recommended)
+python refactored_app.py
+
 # Access at: http://localhost:6000
+# API docs at: http://localhost:6000/api/health
 ```
+
+## 🏗️ **Architecture Overview**
+
+### **Refactored Enterprise Architecture**
+```
+src/
+├── app/                        # Application factory with dependency injection
+│   └── main.py                 # Flask app creation, service initialization
+├── config/                     # Environment-based configuration management
+│   ├── base.py                 # Base config with secrets management
+│   ├── production.py           # Production settings with enhanced security
+│   └── testing.py              # Test configuration
+├── models/                     # Data models and business objects
+│   ├── customer.py             # Customer data models with validation
+│   └── duplicate_group.py      # Duplicate detection result models
+├── services/                   # Business logic layer
+│   ├── database.py             # Database service with connection pooling
+│   ├── duplicate_detection.py  # Core duplicate detection algorithms
+│   ├── similarity_scoring.py   # Advanced similarity scoring engine
+│   └── search_service.py       # Atlas Search operations
+├── api/                        # REST API layer
+│   └── routes.py               # API endpoints with comprehensive error handling
+├── web/                        # Web interface layer  
+│   └── routes.py               # Web routes with session management
+└── utils/                      # Utilities and cross-cutting concerns
+    ├── exceptions.py           # Custom exception hierarchy
+    ├── logging.py              # Structured logging with performance tracking
+    └── validators.py           # Enterprise-grade input validation
+```
+
+### **Key Improvements in v2.0**
+
+| **Feature** | **Original (app.py)** | **Refactored (src/)** |
+|-------------|----------------------|----------------------|
+| **Architecture** | Monolithic 2,333 lines | Modular with separation of concerns |
+| **Security** | Basic validation | Enterprise input validation + secrets management |
+| **Database** | Global connections | Connection pooling with health monitoring |
+| **Error Handling** | Basic try/catch | Comprehensive exception hierarchy |
+| **Testing** | Minimal | Unit + Integration + API tests |
+| **Logging** | Print statements | Structured JSON logging with correlation IDs |
+| **Configuration** | Hardcoded values | Environment-based with validation |
+| **API Design** | Simple endpoints | RESTful with OpenAPI documentation |
 
 ## 🔍 **Atlas Search Technical Deep Dive**
 
@@ -152,8 +200,8 @@ query = {
                     }
                 }
                 # Additional fields: last_name, phone, address
-            ],
-            "minimumShouldMatch": 1  # At least one field must match
+            ]
+            
         }
     }
 }

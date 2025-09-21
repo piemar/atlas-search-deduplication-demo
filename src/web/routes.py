@@ -823,9 +823,53 @@ def browse_consumers():
 
 
 # Settings Management
-@web_bp.route('/settings')
-def settings_simple():
-    """Simple settings page"""
+@web_bp.route('/settings', methods=['GET', 'POST'])
+def settings_main():
+    """Main settings page with full functionality"""
+    if request.method == 'POST':
+        try:
+            # Get form data and validate
+            new_settings = {
+                'similarity_threshold': int(request.form.get('similarity_threshold', 0)),
+                'search_score_threshold': float(request.form.get('search_score_threshold', 0.0)),
+                'high_confidence_threshold': int(request.form.get('high_confidence_threshold', 70)),
+                'medium_confidence_threshold': int(request.form.get('medium_confidence_threshold', 40)),
+                'max_results': int(request.form.get('max_results', 10))
+            }
+            
+            # Handle demo mode checkbox
+            new_settings['demo_mode'] = 'demo_mode' in request.form
+            
+            # Validate ranges
+            if new_settings['similarity_threshold'] < 0 or new_settings['similarity_threshold'] > 160:
+                flash('Similarity threshold must be between 0 and 160 points', 'error')
+                return render_template('settings.html', settings=get_settings())
+            
+            if new_settings['search_score_threshold'] < 0.0 or new_settings['search_score_threshold'] > 10.0:
+                flash('Search score threshold must be between 0.0 and 10.0', 'error')
+                return render_template('settings.html', settings=get_settings())
+            
+            if new_settings['max_results'] < 1 or new_settings['max_results'] > 100:
+                flash('Max results must be between 1 and 100', 'error')
+                return render_template('settings.html', settings=get_settings())
+            
+            # Update settings
+            update_settings(new_settings)
+            
+            logger.info("Settings updated", new_settings=new_settings)
+            flash('Settings updated successfully!', 'success')
+            return redirect(url_for('web.settings_main'))
+            
+        except (ValueError, TypeError) as e:
+            flash('Invalid settings values provided', 'error')
+            logger.error(f"Settings validation failed: {e}")
+            return render_template('settings.html', settings=get_settings())
+        except Exception as e:
+            logger.error(f"Failed to update settings: {e}", exc_info=True)
+            flash(f'Failed to update settings: {str(e)}', 'error')
+            return render_template('settings.html', settings=get_settings())
+    
+    # GET request - show settings page
     try:
         settings = get_settings()
         return render_template('settings.html', settings=settings)
@@ -868,7 +912,7 @@ def settings():
             
             logger.info("Settings updated", new_settings=new_settings)
             flash('Settings updated successfully!', 'success')
-            return redirect(url_for('web.settings'))
+            return redirect(url_for('web.settings_main'))
             
         except (ValueError, TypeError) as e:
             flash('Invalid settings values provided', 'error')
@@ -890,7 +934,7 @@ def reset_settings():
     session['settings'] = DEFAULT_SETTINGS.copy()
     flash('Settings reset to defaults', 'info')
     logger.info("Settings reset to defaults")
-    return redirect(url_for('web.settings'))
+    return redirect(url_for('web.settings_main'))
 
 
 @web_bp.route('/toggle_demo_mode', methods=['POST'])

@@ -248,8 +248,7 @@ class DatabaseService:
                                         "path": "FirstName"
                                     }
                                 }
-                            ],
-                            "minimumShouldMatch": 1
+                            ]
                         }
                     }
                 },

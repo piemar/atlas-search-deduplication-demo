@@ -402,12 +402,11 @@ function updateAtlasSearchButton() {
 }
 
 function executeAtlasSearchQuery() {
-    const searchInput = document.getElementById('search');
-    const filterSelect = document.getElementById('filter');
-    const searchTerm = searchInput ? searchInput.value.trim() : '';
+    // Get pipeline from the CodeMirror editor
+    const pipeline = getAtlasSearchPipelineFromEditor('query-preview-browse-editor');
     
-    if (!searchTerm) {
-        alert('Please enter a search term first');
+    if (!pipeline) {
+        alert('Please check the JSON syntax in the query editor');
         return;
     }
     
@@ -417,99 +416,7 @@ function executeAtlasSearchQuery() {
     button.innerHTML = '<span class="material-icons">hourglass_empty</span> Executing...';
     button.disabled = true;
     
-    // Parse search term to build query
-    const formData = parseSearchTermToFields(searchTerm);
-    
-    // Build Atlas Search aggregation pipeline based on parsed data
-    const shouldConditions = [];
-    
-    if (formData.firstName) {
-        shouldConditions.push({
-            "text": {
-                "query": formData.firstName,
-                "path": "FirstName",
-                "fuzzy": {"maxEdits": 2}
-            }
-        });
-    }
-    
-    if (formData.lastName) {
-        shouldConditions.push({
-            "text": {
-                "query": formData.lastName,
-                "path": "LastName",
-                "fuzzy": {"maxEdits": 2}
-            }
-        });
-    }
-    
-    if (formData.email) {
-        shouldConditions.push({
-            "text": {
-                "query": formData.email,
-                "path": "Email",
-                "score": {"boost": {"value": 3}}
-            }
-        });
-    }
-    
-    if (formData.phone) {
-        shouldConditions.push({
-            "text": {
-                "query": formData.phone,
-                "path": "NormalisedPhone",
-                "fuzzy": {"maxEdits": 1},
-                "score": {"boost": {"value": 2}}
-            }
-        });
-        shouldConditions.push({
-            "text": {
-                "query": formData.phone,
-                "path": "NormalisedMobile",
-                "fuzzy": {"maxEdits": 1},
-                "score": {"boost": {"value": 2}}
-            }
-        });
-    }
-    
-    if (formData.address) {
-        shouldConditions.push({
-            "text": {
-                "query": formData.address,
-                "path": "FormattedPostalAddressDescription",
-                "fuzzy": {"maxEdits": 2}
-            }
-        });
-    }
-    
-    // Fallback: if no specific fields, do a general search
-    if (shouldConditions.length === 0) {
-        shouldConditions.push({
-            "text": {
-                "query": searchTerm,
-                "path": ["FirstName", "LastName", "Email"],
-                "fuzzy": {"maxEdits": 2}
-            }
-        });
-    }
-    
-    const pipeline = [
-        {
-            "$search": {
-                "compound": {
-                    "should": shouldConditions
-                },
-                "concurrent": true
-            }
-        },
-        {
-            "$addFields": {
-                "search_score": {"$meta": "searchScore"}
-            }
-        },
-        {"$limit": 20},
-        {"$sort": {"search_score": -1}}
-    ];
+    // Pipeline is now read from the CodeMirror editor
     
     // Execute the Atlas Search aggregation pipeline
     fetch('/api/execute-query', {

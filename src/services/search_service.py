@@ -236,8 +236,7 @@ class AtlasSearchService:
                                         "path": "FirstName"
                                     }
                                 }
-                            ],
-                            "minimumShouldMatch": 1
+                            ]
                         }
                     }
                 },
@@ -331,8 +330,7 @@ class AtlasSearchService:
             {
                 "$search": {
                     "compound": {
-                        "should": should_conditions,
-                        "minimumShouldMatch": self.search_config['minimum_should_match']
+                        "should": should_conditions
                     }
                 }
             },

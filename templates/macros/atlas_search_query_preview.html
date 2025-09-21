@@ -43,24 +43,29 @@
             This shows the MongoDB Atlas Search query that will be executed when you search for customers.
         </div>
         
-        <div style="background: var(--gray-900); color: var(--white); padding: 16px; border-radius: 8px; font-family: var(--font-family-mono); font-size: 14px; overflow-x: auto;">
-            <div style="color: var(--gray-400); margin-bottom: 8px;">// MongoDB Atlas Search Pipeline</div>
-            <div id="{{ query_preview_id }}">
-                <div style="color: var(--primary-300);">db.customers.aggregate([</div>
-                <div style="margin-left: 16px; color: var(--gray-300);">
-                    {<br>
-                    &nbsp;&nbsp;<span style="color: var(--success-300);">"$search"</span>: {<br>
-                    &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--warning-300);">"compound"</span>: {<br>
-                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--error-300);">"should"</span>: [<br>
-                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--gray-500);">// Dynamic queries will appear here as you type</span><br>
-                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]<br>
-                &nbsp;&nbsp;&nbsp;&nbsp;},<br>
-                &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--info-300);">"concurrent"</span>: <span style="color: var(--success-300);">true</span><br>
-                    &nbsp;&nbsp;}<br>
-                    }
+        <!-- JSON Editor Container -->
+        <div style="border-radius: 8px; border: 1px solid var(--gray-300); overflow: hidden;">
+            <div style="background: var(--gray-100); padding: 8px 16px; border-bottom: 1px solid var(--gray-300); display: flex; justify-content: between; align-items: center;">
+                <div style="color: var(--gray-700); font-size: 12px; font-weight: 500;">
+                    <span class="material-icons" style="font-size: 16px; vertical-align: middle; margin-right: 4px;">code</span>
+                    MongoDB Atlas Search Pipeline (Editable)
                 </div>
-                <div style="color: var(--primary-300);">])</div>
+                <div style="display: flex; gap: 8px; margin-left: auto;">
+                    <button onclick="formatEditorJSON('{{ query_preview_id }}-editor')" 
+                            class="btn btn-text btn-small" 
+                            style="padding: 4px 8px; font-size: 11px; min-height: 24px;">
+                        <span class="material-icons" style="font-size: 14px;">auto_fix_high</span>
+                        Format
+                    </button>
+                    <button onclick="resetToTemplate('{{ query_preview_id }}-editor')" 
+                            class="btn btn-text btn-small" 
+                            style="padding: 4px 8px; font-size: 11px; min-height: 24px;">
+                        <span class="material-icons" style="font-size: 14px;">refresh</span>
+                        Reset
+                    </button>
+                </div>
             </div>
+            <textarea id="{{ query_preview_id }}-editor" style="width: 100%; height: 300px; font-family: var(--font-family-mono); font-size: 13px; border: none; padding: 16px; background: var(--gray-50); resize: none; outline: none;"></textarea>
         </div>
         
         <div style="margin-top: 16px; font-size: 14px; color: var(--on-surface-variant);">
@@ -79,6 +84,10 @@
         </div>
     </div>
 </div>
+
+<!-- CodeMirror CSS for JSON syntax highlighting -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material.min.css">
 
 <style>
 /* Atlas Search Query Preview Styles */
@@ -202,9 +211,80 @@
 .atlas-query-preview-card .collapsible-header:active {
     background-color: var(--gray-100);
 }
+
+/* CodeMirror Editor Styling */
+.atlas-query-preview-card .CodeMirror {
+    height: 300px !important;
+    font-family: var(--font-family-mono) !important;
+    font-size: 13px !important;
+    background: var(--gray-50) !important;
+    border: none !important;
+}
+
+.atlas-query-preview-card .CodeMirror-focused .CodeMirror-selected {
+    background: var(--primary-100) !important;
+}
+
+.atlas-query-preview-card .CodeMirror-cursor {
+    border-left: 2px solid var(--primary-500) !important;
+}
+
+.atlas-query-preview-card .CodeMirror .cm-property {
+    color: var(--primary-600) !important;
+}
+
+.atlas-query-preview-card .CodeMirror .cm-string {
+    color: var(--success-600) !important;
+}
+
+.atlas-query-preview-card .CodeMirror .cm-number {
+    color: var(--warning-600) !important;
+}
+
+.atlas-query-preview-card .CodeMirror .cm-keyword {
+    color: var(--error-600) !important;
+}
+
+.atlas-query-preview-card .CodeMirror .cm-comment {
+    color: var(--gray-500) !important;
+    font-style: italic;
+}
+
+.atlas-query-preview-card .editor-toolbar {
+    background: var(--gray-100);
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--gray-300);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.atlas-query-preview-card .editor-label {
+    color: var(--gray-700);
+    font-size: 12px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.atlas-query-preview-card .editor-actions {
+    display: flex;
+    gap: 8px;
+}
 </style>
 
+<!-- CodeMirror JavaScript for JSON syntax highlighting -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/brace-fold.min.js"></script>
+
 <script>
+// Global storage for CodeMirror editors
+window.atlasQueryEditors = window.atlasQueryEditors || {};
+
 // Atlas Search Query Preview Macro JavaScript Functions
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize query preview functionality
@@ -219,11 +299,47 @@ function initializeAtlasQueryPreview() {
         // Add class for styling
         card.classList.add('atlas-query-preview-card');
         
-        // Initialize event listeners for this component
-        const executeButton = card.querySelector('#{{ button_id }}');
-        const queryPreview = card.querySelector('#{{ query_preview_id }}');
+        // Initialize CodeMirror editor
+        const editorTextarea = card.querySelector('[id$="-editor"]');
+        if (editorTextarea) {
+            const editorId = editorTextarea.id;
+            const editor = CodeMirror.fromTextArea(editorTextarea, {
+                mode: 'application/json',
+                theme: 'default',
+                lineNumbers: true,
+                autoCloseBrackets: true,
+                matchBrackets: true,
+                indentUnit: 2,
+                tabSize: 2,
+                lineWrapping: false,
+                foldGutter: true,
+                gutters: ['CodeMirror-linenumbers', 'CodeMirror-foldgutter']
+            });
+            
+            // Store editor instance globally
+            window.atlasQueryEditors[editorId] = editor;
+            
+            // Set initial content
+            const initialPipeline = getDefaultAtlasSearchPipeline();
+            editor.setValue(JSON.stringify(initialPipeline, null, 2));
+            
+            // Auto-refresh when content changes
+            editor.on('change', function() {
+                // Enable execute button when editor has content
+                const executeButton = card.querySelector('[id*="execute-atlas-query-btn"]');
+                if (executeButton) {
+                    const hasContent = editor.getValue().trim().length > 0;
+                    executeButton.disabled = !hasContent;
+                    executeButton.style.background = hasContent ? 'var(--success-500)' : 'var(--gray-400)';
+                    executeButton.style.cursor = hasContent ? 'pointer' : 'not-allowed';
+                }
+            });
+        }
         
-        if (executeButton && queryPreview) {
+        // Initialize event listeners for this component
+        const executeButton = card.querySelector('[id*="execute-atlas-query-btn"]');
+        
+        if (executeButton) {
             // Add hover effects
             executeButton.addEventListener('mouseenter', function() {
                 if (!this.disabled) {
@@ -258,63 +374,219 @@ function initializeAtlasQueryPreview() {
     });
 }
 
+// Helper function to get default Atlas Search pipeline
+function getDefaultAtlasSearchPipeline() {
+    return [
+        {
+            "$search": {
+                "compound": {
+                    "should": [
+                        // Dynamic queries will appear here as you type or edit
+                    ]
+                }
+            }
+        },
+        {
+            "$addFields": {
+                "search_score": {"$meta": "searchScore"}
+            }
+        },
+        {
+            "$match": {
+                "search_score": {"$gte": 0.0}
+            }
+        },
+        {"$limit": 10},
+        {"$sort": {"search_score": -1}}
+    ];
+}
+
+// Helper function to format JSON in CodeMirror editor
+function formatEditorJSON(editorId) {
+    const editor = window.atlasQueryEditors[editorId];
+    if (!editor) return;
+    
+    try {
+        const content = editor.getValue();
+        const parsed = JSON.parse(content);
+        const formatted = JSON.stringify(parsed, null, 2);
+        editor.setValue(formatted);
+        
+        // Flash success feedback
+        const formatButton = document.querySelector(`button[onclick*="${editorId}"][onclick*="formatEditorJSON"]`);
+        if (formatButton) {
+            const originalContent = formatButton.innerHTML;
+            formatButton.innerHTML = '<span class="material-icons" style="font-size: 14px;">check</span> Formatted';
+            formatButton.style.color = 'var(--success-600)';
+            setTimeout(() => {
+                formatButton.innerHTML = originalContent;
+                formatButton.style.color = '';
+            }, 1500);
+        }
+    } catch (error) {
+        // Flash error feedback
+        const formatButton = document.querySelector(`button[onclick*="${editorId}"][onclick*="formatEditorJSON"]`);
+        if (formatButton) {
+            const originalContent = formatButton.innerHTML;
+            formatButton.innerHTML = '<span class="material-icons" style="font-size: 14px;">error</span> Invalid JSON';
+            formatButton.style.color = 'var(--error-600)';
+            setTimeout(() => {
+                formatButton.innerHTML = originalContent;
+                formatButton.style.color = '';
+            }, 2000);
+        }
+    }
+}
+
+// Helper function to reset editor to template
+function resetToTemplate(editorId) {
+    const editor = window.atlasQueryEditors[editorId];
+    if (!editor) return;
+    
+    const defaultPipeline = getDefaultAtlasSearchPipeline();
+    editor.setValue(JSON.stringify(defaultPipeline, null, 2));
+    
+    // Flash reset feedback
+    const resetButton = document.querySelector(`button[onclick*="${editorId}"][onclick*="resetToTemplate"]`);
+    if (resetButton) {
+        const originalContent = resetButton.innerHTML;
+        resetButton.innerHTML = '<span class="material-icons" style="font-size: 14px;">check</span> Reset';
+        resetButton.style.color = 'var(--primary-600)';
+        setTimeout(() => {
+            resetButton.innerHTML = originalContent;
+            resetButton.style.color = '';
+        }, 1500);
+    }
+}
+
+// Get pipeline from editor (for execute functions)
+function getAtlasSearchPipelineFromEditor(editorId) {
+    const editor = window.atlasQueryEditors[editorId];
+    if (!editor) return null;
+    
+    try {
+        const content = editor.getValue();
+        return JSON.parse(content);
+    } catch (error) {
+        console.error('Invalid JSON in editor:', error);
+        return null;
+    }
+}
+
 // Enhanced query preview update function that can be called from parent templates
 function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
-    const preview = document.getElementById(queryPreviewId);
-    if (!preview) return;
+    // Find the CodeMirror editor for this preview
+    const editorId = queryPreviewId + '-editor';
+    const editor = window.atlasQueryEditors[editorId];
     
-    // Add updating animation
-    preview.classList.add('updating');
+    if (!editor) {
+        // Fallback to old method if editor not found
+        console.warn('CodeMirror editor not found for', editorId);
+        return;
+    }
     
-    setTimeout(() => {
-        let queries = [];
-        
-        // Build query conditions based on form data
-        if (formData.firstName) {
-            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.firstName}", <span style="color: var(--warning-300);">"path"</span>: "FirstName", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
-        }
-        
-        if (formData.lastName) {
-            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.lastName}", <span style="color: var(--warning-300);">"path"</span>: "LastName", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
-        }
-        
-        if (formData.email) {
-            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.email}", <span style="color: var(--warning-300);">"path"</span>: "Email", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 3 } } } }`);
-        }
-        
-        if (formData.phone) {
-            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.phone}", <span style="color: var(--warning-300);">"path"</span>: "NormalisedPhone", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 2 } } } }`);
-            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.phone}", <span style="color: var(--warning-300);">"path"</span>: "NormalisedMobile", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 2 } } } }`);
-        }
-        
-        if (formData.address) {
-            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.address}", <span style="color: var(--warning-300);">"path"</span>: "FormattedPostalAddressDescription", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
-        }
-        
-        if (queries.length === 0) {
-            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--gray-500);">// Enter customer information to see the query</span>`);
-        }
-        
-        preview.innerHTML = `
-            <div style="color: var(--primary-300);">db.customers.aggregate([</div>
-            <div style="margin-left: 16px; color: var(--gray-300);">
-                {<br>
-                &nbsp;&nbsp;<span style="color: var(--success-300);">"$search"</span>: {<br>
-                &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--warning-300);">"compound"</span>: {<br>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--error-300);">"should"</span>: [<br>
-                ${queries.join(',<br>')}<br>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]<br>
-                &nbsp;&nbsp;&nbsp;&nbsp;},<br>
-                &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--info-300);">"concurrent"</span>: <span style="color: var(--success-300);">true</span><br>
-                &nbsp;&nbsp;}<br>
+    // Build the Atlas Search pipeline based on form data
+    const shouldConditions = [];
+    
+    if (formData.firstName) {
+        shouldConditions.push({
+            "text": {
+                "query": formData.firstName,
+                "path": "FirstName",
+                "fuzzy": {"maxEdits": 2},
+                "score": {"boost": {"value": 3}}
+            }
+        });
+    }
+    
+    if (formData.lastName) {
+        shouldConditions.push({
+            "text": {
+                "query": formData.lastName,
+                "path": "LastName",
+                "fuzzy": {"maxEdits": 2},
+                "score": {"boost": {"value": 3}}
+            }
+        });
+    }
+    
+    if (formData.email) {
+        shouldConditions.push({
+            "text": {
+                "query": formData.email,
+                "path": "Email",
+                "fuzzy": {"maxEdits": 1},
+                "score": {"boost": {"value": 5}}
+            }
+        });
+    }
+    
+    if (formData.phone) {
+        shouldConditions.push({
+            "text": {
+                "query": formData.phone,
+                "path": "NormalisedPhone",
+                "fuzzy": {"maxEdits": 1},
+                "score": {"boost": {"value": 2}}
+            }
+        });
+        shouldConditions.push({
+            "text": {
+                "query": formData.phone,
+                "path": "NormalisedMobile",
+                "fuzzy": {"maxEdits": 1},
+                "score": {"boost": {"value": 2}}
+            }
+        });
+    }
+    
+    if (formData.address) {
+        shouldConditions.push({
+            "text": {
+                "query": formData.address,
+                "path": "FormattedPostalAddressDescription",
+                "fuzzy": {"maxEdits": 2}
+            }
+        });
+    }
+    
+    // Build complete pipeline
+    const pipeline = [
+        {
+            "$search": {
+                "compound": {
+                    "should": shouldConditions.length > 0 ? shouldConditions : [
+                        // Default placeholder when no search criteria
+                    ]
                 }
-            </div>
-            <div style="color: var(--primary-300);">])</div>
-        `;
+            }
+        },
+        {
+            "$addFields": {
+                "search_score": {"$meta": "searchScore"}
+            }
+        },
+        {
+            "$match": {
+                "search_score": {"$gte": 0.0}
+            }
+        },
+        {"$limit": 10},
+        {"$sort": {"search_score": -1}}
+    ];
+    
+    // Update the CodeMirror editor with formatted JSON
+    try {
+        const formattedJSON = JSON.stringify(pipeline, null, 2);
+        editor.setValue(formattedJSON);
         
-        // Remove updating animation
-        preview.classList.remove('updating');
-    }, 100);
+        // Add a brief highlight effect to indicate update
+        setTimeout(() => {
+            editor.refresh();
+        }, 50);
+    } catch (error) {
+        console.error('Error updating editor:', error);
+    }
 }
 
 // Toggle function for Atlas Search Query Preview

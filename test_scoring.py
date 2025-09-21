@@ -131,8 +131,7 @@ def demonstrate_multi_field_search():
         query = {
             "$search": {
                 "compound": {
-                    "should": should_conditions,
-                    "minimumShouldMatch": 1
+                    "should": should_conditions
                 }
             }
         }

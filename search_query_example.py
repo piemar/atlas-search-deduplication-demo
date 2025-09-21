@@ -136,8 +136,7 @@ def find_duplicates_for_sample(sample_doc, limit=10):
                             "score": {"boost": {"value": 2}}
                         }
                     }
-                ],
-                "minimumShouldMatch": 1
+                ]
             }
         }
     }

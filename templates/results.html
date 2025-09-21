@@ -453,91 +453,20 @@ document.addEventListener('DOMContentLoaded', function() {
 function executeAtlasSearchQuery() {
     console.log('🔍 Execute Atlas Search Query clicked');
     
+    // Get pipeline from the CodeMirror editor instead of building dynamically
+    const pipeline = getAtlasSearchPipelineFromEditor('query-preview-results-editor');
+    
+    if (!pipeline) {
+        alert('Please check the JSON syntax in the query editor');
+        return;
+    }
+    
     // Disable button during execution to prevent double-clicks
     const executeButton = document.getElementById('execute-atlas-query-btn-results');
     if (executeButton) {
         executeButton.disabled = true;
         executeButton.textContent = 'Executing...';
     }
-    
-    // Get customer data to build the Atlas Search pipeline
-    const customerData = {{ customer_data | tojson | safe }};
-    console.log('Customer data:', customerData);
-    
-    // Build the search pipeline based on available customer fields
-    const should_conditions = [];
-    
-    if (customerData.first_name) {
-        should_conditions.push({
-            "text": {
-                "query": customerData.first_name,
-                "path": "FirstName",
-                "fuzzy": {"maxEdits": 2},
-                "score": {"boost": {"value": 3}}
-            }
-        });
-    }
-    
-    if (customerData.last_name) {
-        should_conditions.push({
-            "text": {
-                "query": customerData.last_name,
-                "path": "LastName",
-                "fuzzy": {"maxEdits": 2},
-                "score": {"boost": {"value": 3}}
-            }
-        });
-    }
-    
-    if (customerData.email) {
-        should_conditions.push({
-            "text": {
-                "query": customerData.email,
-                "path": "Email",
-                "fuzzy": {"maxEdits": 1},
-                "score": {"boost": {"value": 5}}
-            }
-        });
-    }
-    
-    if (customerData.phone) {
-        should_conditions.push({
-            "text": {
-                "query": customerData.phone,
-                "path": "Phone",
-                "fuzzy": {"maxEdits": 1},
-                "score": {"boost": {"value": 2}}
-            }
-        });
-    }
-    
-    if (should_conditions.length === 0) {
-        alert('No search criteria available to execute query');
-        return;
-    }
-    
-    const pipeline = [
-        {
-            "$search": {
-                "compound": {
-                    "should": should_conditions,
-                    "minimumShouldMatch": 1
-                }
-            }
-        },
-        {
-            "$addFields": {
-                "search_score": {"$meta": "searchScore"}
-            }
-        },
-        {
-            "$match": {
-                "search_score": {"$gte": 0.0}
-            }
-        },
-        {"$limit": 10},
-        {"$sort": {"search_score": -1}}
-    ];
     
     // Execute the query and populate the analysis container
     fetch('/api/execute-query', {
