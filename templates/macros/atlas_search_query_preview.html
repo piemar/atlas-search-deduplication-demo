@@ -7,7 +7,9 @@
     button_id="execute-atlas-query-btn",
     query_preview_id="query-preview",
     collapsible=true,
-    initially_collapsed=false
+    initially_collapsed=false,
+    settings=none,
+    search_pipeline=none
 ) %}
 {% if demo_mode %}
 <div class="card mt-3 atlas-query-preview-card">
@@ -285,6 +287,35 @@
 // Global storage for CodeMirror editors
 window.atlasQueryEditors = window.atlasQueryEditors || {};
 
+{% if settings %}
+// Store field scores and concurrent settings for this query preview
+window.atlasQueryPreviewSettings = {
+    ...({{ settings.field_scores | tojson | safe }}),
+    "concurrent_search": {{ settings.concurrent_search | tojson | safe }}
+};
+{% else %}
+// Default field scores settings
+window.atlasQueryPreviewSettings = {
+    "fuzzy_max_edits": {
+        "first_name": 2,
+        "last_name": 2,
+        "email": 1,
+        "normalised_phone": 1,
+        "normalised_mobile": 1,
+        "address": 2
+    },
+    "boost_weights": {
+        "first_name": 3,
+        "last_name": 3,
+        "email": 5,
+        "normalised_phone": 4,
+        "normalised_mobile": 4,
+        "address": 2
+    },
+    "concurrent_search": true
+};
+{% endif %}
+
 // Atlas Search Query Preview Macro JavaScript Functions
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize query preview functionality
@@ -376,6 +407,11 @@ function initializeAtlasQueryPreview() {
 
 // Helper function to get complete Atlas Search pipeline matching backend
 function getDefaultAtlasSearchPipeline() {
+    // Get current field scores settings
+    const settings = window.atlasQueryPreviewSettings || {};
+    const fuzzySettings = settings.fuzzy_max_edits || {};
+    const boostSettings = settings.boost_weights || {};
+    
     const pipeline = [
         {
             "$search": {
@@ -385,30 +421,30 @@ function getDefaultAtlasSearchPipeline() {
                             "text": {
                                 "query": "John",
                                 "path": "FirstName",
-                                "fuzzy": {"maxEdits": 2},
-                                "score": {"boost": {"value": 3}}
+                                "fuzzy": {"maxEdits": fuzzySettings.first_name || 2},
+                                "score": {"boost": {"value": boostSettings.first_name || 3}}
                             }
                         },
                         {
                             "text": {
                                 "query": "Smith", 
                                 "path": "LastName",
-                                "fuzzy": {"maxEdits": 2},
-                                "score": {"boost": {"value": 3}}
+                                "fuzzy": {"maxEdits": fuzzySettings.last_name || 2},
+                                "score": {"boost": {"value": boostSettings.last_name || 3}}
                             }
                         },
                         {
                             "text": {
                                 "query": "john@example.com",
                                 "path": "Email", 
-                                "fuzzy": {"maxEdits": 1},
-                                "score": {"boost": {"value": 5}}
+                                "fuzzy": {"maxEdits": fuzzySettings.email || 1},
+                                "score": {"boost": {"value": boostSettings.email || 5}}
                             }
                         }
                     ],
                     "minimumShouldMatch": 2  // Require 2 out of 3 matches for good precision
                 },
-                "concurrent": true  // Enable parallel execution for better performance
+                "concurrent": settings.concurrent_search !== false  // Use user's concurrent setting
             }
         },
         {
@@ -540,13 +576,18 @@ function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
     // Build the Atlas Search pipeline based on form data
     const shouldConditions = [];
     
+    // Get current field scores settings
+    const settings = window.atlasQueryPreviewSettings || {};
+    const fuzzySettings = settings.fuzzy_max_edits || {};
+    const boostSettings = settings.boost_weights || {};
+    
     if (formData.firstName) {
         shouldConditions.push({
             "text": {
                 "query": formData.firstName,
                 "path": "FirstName",
-                "fuzzy": {"maxEdits": 2},
-                "score": {"boost": {"value": 3}}
+                "fuzzy": {"maxEdits": fuzzySettings.first_name || 2},
+                "score": {"boost": {"value": boostSettings.first_name || 3}}
             }
         });
     }
@@ -556,8 +597,8 @@ function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
             "text": {
                 "query": formData.lastName,
                 "path": "LastName",
-                "fuzzy": {"maxEdits": 2},
-                "score": {"boost": {"value": 3}}
+                "fuzzy": {"maxEdits": fuzzySettings.last_name || 2},
+                "score": {"boost": {"value": boostSettings.last_name || 3}}
             }
         });
     }
@@ -567,8 +608,8 @@ function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
             "text": {
                 "query": formData.email,
                 "path": "Email",
-                "fuzzy": {"maxEdits": 1},
-                "score": {"boost": {"value": 5}}
+                "fuzzy": {"maxEdits": fuzzySettings.email || 1},
+                "score": {"boost": {"value": boostSettings.email || 5}}
             }
         });
     }
@@ -578,16 +619,16 @@ function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
             "text": {
                 "query": formData.phone,
                 "path": "NormalisedPhone",
-                "fuzzy": {"maxEdits": 1},
-                "score": {"boost": {"value": 2}}
+                "fuzzy": {"maxEdits": fuzzySettings.normalised_phone || 1},
+                "score": {"boost": {"value": boostSettings.normalised_phone || 4}}
             }
         });
         shouldConditions.push({
             "text": {
                 "query": formData.phone,
                 "path": "NormalisedMobile",
-                "fuzzy": {"maxEdits": 1},
-                "score": {"boost": {"value": 2}}
+                "fuzzy": {"maxEdits": fuzzySettings.normalised_mobile || 1},
+                "score": {"boost": {"value": boostSettings.normalised_mobile || 4}}
             }
         });
     }
@@ -597,8 +638,8 @@ function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
             "text": {
                 "query": formData.address,
                 "path": "FormattedPostalAddressDescription",
-                "fuzzy": {"maxEdits": 2},
-                "score": {"boost": {"value": 2}}
+                "fuzzy": {"maxEdits": fuzzySettings.address || 2},
+                "score": {"boost": {"value": boostSettings.address || 2}}
             }
         });
     }
@@ -630,7 +671,7 @@ function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
         {
             "$search": {
                 "compound": searchCompound,
-                "concurrent": true  // Enable parallel execution for better performance
+                "concurrent": settings.concurrent_search !== false  // Use user's concurrent setting
             }
         },
         {

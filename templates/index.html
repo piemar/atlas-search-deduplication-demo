@@ -264,7 +264,9 @@
     button_id="execute-atlas-query-btn",
     query_preview_id="query-preview",
     collapsible=true,
-    initially_collapsed=false
+    initially_collapsed=false,
+    settings=settings,
+    search_pipeline=search_pipeline
 ) }}
 
 <!-- Atlas Search Analysis (Demo Mode Only) -->
@@ -281,7 +283,8 @@
         query_results=None,
         collapsible=true,
         initially_collapsed=false,
-        analysis_id="atlas-search-analysis-index"
+        analysis_id="atlas-search-analysis-index",
+        settings=settings
     ) }}
 </div>
 
@@ -789,7 +792,6 @@ function executeAtlasSearchQuery() {
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-            type: 'aggregate',
             pipeline: pipeline,
             include_explain: includeExplain
         })
@@ -811,11 +813,16 @@ function executeAtlasSearchQuery() {
             if (analysisContainer) {
                 console.log('Found analysis container, populating macro with data');
                 console.log('Raw data received:', data);
+                console.log('Execution stats from API:', data.execution_stats);
+                console.log('Metadata from API:', data.metadata);
                 
                 // Update macro data by populating hidden elements that the macro's JavaScript will read
                 const executionStatsData = {
-                    execution_time_ms: data.metadata?.atlas_execution_time_ms || data.metadata?.execution_time_ms,
-                    total_docs_examined: data.metadata?.total_docs_examined || data.metadata?.docs_examined,
+                    execution_time_ms: data.metadata?.execution_time_ms || data.execution_stats?.execution_time_ms || data.metadata?.atlas_search_time_ms,
+                    python_round_trip_time_ms: data.metadata?.python_round_trip_time_ms || data.execution_stats?.python_round_trip_time_ms,
+                    timing_source: data.metadata?.timing_source || data.execution_stats?.timing_source,
+                    uses_mongodb_internal_timing: data.metadata?.uses_mongodb_internal_timing || data.execution_stats?.uses_mongodb_internal_timing,
+                    total_docs_examined: data.metadata?.total_docs_examined || data.execution_stats?.total_docs_examined || data.metadata?.docs_examined,
                     result_count: data.count || data.metadata?.result_count || data.results?.length || 0
                 };
                 
@@ -826,11 +833,14 @@ function executeAtlasSearchQuery() {
                     count: { lowerBound: data.metadata?.total_docs_examined || 0 }
                 };
                 
-                const explainPlan = data.explain_plan || { 
-                    docs_examined: data.metadata?.total_docs_examined || 0,
-                    execution_time_ms: data.metadata?.atlas_execution_time_ms,
-                    note: "Atlas Search does not support traditional MongoDB explain plans",
-                    search_metadata_available: true
+                // Ensure explainPlan uses the SAME consistent data as executionStatsData
+                const explainPlan = {
+                    "docs_examined": executionStatsData.total_docs_examined || 0,
+                    "execution_time_ms": executionStatsData.execution_time_ms || null,
+                    "python_round_trip_time_ms": executionStatsData.python_round_trip_time_ms || null,
+                    "timing_source": executionStatsData.timing_source || "python_measured",
+                    "note": "Atlas Search does not support traditional MongoDB explain plans",
+                    "search_metadata_available": data.search_metadata ? true : false
                 };
 
                 // Update statistics in the macro - find elements more precisely
@@ -838,26 +848,26 @@ function executeAtlasSearchQuery() {
                 if (statisticsGrid) {
                     const statElements = statisticsGrid.querySelectorAll('div[style*="text-align: center"] div[style*="font-size: 16px"]');
                     
-                    // Update Atlas Time (first element)
+                    // Update Execution Time (first element) - only show if we have real data
                     if (statElements[0]) {
-                        statElements[0].textContent = executionStatsData.execution_time_ms ? Math.round(executionStatsData.execution_time_ms) + 'ms' : 'N/A';
+                        statElements[0].textContent = executionStatsData.execution_time_ms ? Math.round(executionStatsData.execution_time_ms) + 'ms' : '-';
                     }
                     
-                    // Update Docs Examined (second element)
+                    // Update Docs Examined (second element) - only show if we have real data
                     if (statElements[1]) {
-                        statElements[1].textContent = executionStatsData.total_docs_examined ? executionStatsData.total_docs_examined.toLocaleString() : 'N/A';
+                        statElements[1].textContent = executionStatsData.total_docs_examined ? executionStatsData.total_docs_examined.toLocaleString() : '-';
                     }
                     
-                    // Update Results (third element)
+                    // Update Results (third element) - only show if we have real data
                     if (statElements[2]) {
-                        statElements[2].textContent = executionStatsData.result_count || 'N/A';
+                        statElements[2].textContent = executionStatsData.result_count ? String(executionStatsData.result_count) : '-';
                     }
                     
                     // Concurrent (fourth element) should already show ✓
-                    console.log('Updated statistics:', {
-                        atlasTime: executionStatsData.execution_time_ms ? Math.round(executionStatsData.execution_time_ms) + 'ms' : 'N/A',
-                        docsExamined: executionStatsData.total_docs_examined ? executionStatsData.total_docs_examined.toLocaleString() : 'N/A',
-                        results: executionStatsData.result_count || 'N/A'
+                    console.log('Updated statistics with REAL data only:', {
+                        executionTime: executionStatsData.execution_time_ms ? Math.round(executionStatsData.execution_time_ms) + 'ms' : 'none',
+                        docsExamined: executionStatsData.total_docs_examined ? executionStatsData.total_docs_examined.toLocaleString() : 'none',
+                        results: executionStatsData.result_count || 'none'
                     });
                 }
 

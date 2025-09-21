@@ -590,8 +590,9 @@ class DatabaseOperations:
                             result.pop('_searchMeta', None)
                             break
             
-            # Use the actual measured Atlas Search execution time
-            execution_time_ms = atlas_search_execution_time_ms
+            # Try to get MongoDB's internal Atlas Search execution time first
+            # If not available, fall back to Python-measured time
+            execution_time_ms = atlas_search_execution_time_ms  # Default to Python timing
             total_docs_examined = 0
             
             if search_metadata:
@@ -601,15 +602,42 @@ class DatabaseOperations:
                     search_metadata.get('count', 0) if isinstance(search_metadata.get('count'), int) else
                     search_metadata.get('total', 0) if isinstance(search_metadata.get('total'), int) else 0
                 )
+                
+                # Try to get MongoDB's internal execution time from search metadata
+                # Atlas Search may provide execution timing in various metadata fields
+                mongodb_execution_time = None
+                
+                # Check various possible locations for internal timing
+                if isinstance(search_metadata, dict):
+                    # Check for facet execution time
+                    if 'facet' in search_metadata and isinstance(search_metadata['facet'], dict):
+                        mongodb_execution_time = search_metadata['facet'].get('executionTimeMillis')
+                    
+                    # Check for other timing fields that Atlas Search might provide
+                    if mongodb_execution_time is None:
+                        mongodb_execution_time = search_metadata.get('executionTimeMillis')
+                    
+                    if mongodb_execution_time is None:
+                        mongodb_execution_time = search_metadata.get('execution_time_ms')
+                
+                # Use MongoDB's internal timing if available, otherwise use Python timing
+                if mongodb_execution_time is not None and isinstance(mongodb_execution_time, (int, float)):
+                    execution_time_ms = mongodb_execution_time
+                    logger.debug(f"Using MongoDB internal Atlas Search time: {mongodb_execution_time}ms vs Python measured: {atlas_search_execution_time_ms:.1f}ms")
+                else:
+                    logger.debug(f"MongoDB internal timing not available, using Python measured time: {atlas_search_execution_time_ms:.1f}ms")
             
             result_data = {
                 'results': convert_mongodb_types_to_json(results),
                 'search_metadata': convert_mongodb_types_to_json(search_metadata),
                 'execution_stats': {
                     'total_docs_examined': total_docs_examined,
-                    'execution_time_ms': execution_time_ms,
+                    'execution_time_ms': execution_time_ms,  # Pure Atlas Search time (MongoDB internal or Python fallback)
+                    'python_round_trip_time_ms': round(atlas_search_execution_time_ms, 2),  # Python-measured total time
                     'result_count': len(results),
-                    'has_metadata': bool(search_metadata)
+                    'has_metadata': bool(search_metadata),
+                    'uses_mongodb_internal_timing': execution_time_ms != atlas_search_execution_time_ms,
+                    'timing_source': 'mongodb_internal' if execution_time_ms != atlas_search_execution_time_ms else 'python_measured'
                 }
             }
             
@@ -617,10 +645,12 @@ class DatabaseOperations:
             # The search_metadata already contains execution information
             if include_explain:
                 result_data['explain_plan'] = {
-                    'note': 'Atlas Search does not support traditional MongoDB explain plans',
-                    'search_metadata_available': bool(search_metadata),
+                    'docs_examined': total_docs_examined,
                     'execution_time_ms': execution_time_ms,
-                    'docs_examined': total_docs_examined
+                    'python_round_trip_time_ms': round(atlas_search_execution_time_ms, 2),
+                    'timing_source': 'mongodb_internal' if execution_time_ms != atlas_search_execution_time_ms else 'python_measured',
+                    'note': 'Atlas Search does not support traditional MongoDB explain plans',
+                    'search_metadata_available': bool(search_metadata)
                 }
             
             return result_data

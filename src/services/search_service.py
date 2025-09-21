@@ -18,26 +18,64 @@ class AtlasSearchService:
         self.db_service = db_service
         self.db_operations = DatabaseOperations(db_service)
         
-        # Atlas Search configuration
-        self.search_config = {
+        # Default Atlas Search configuration
+        self.default_search_config = {
             'fuzzy_max_edits': {
                 'first_name': 2,
                 'last_name': 2,
                 'email': 1,
-                'phone': 1
+                'normalised_phone': 1,
+                'normalised_mobile': 1,
+                'address': 2
             },
             'boost_weights': {
                 'first_name': 3,
                 'last_name': 3,
-                'email': 5,    # Highest weight
-                'phone': 2
+                'email': 5,    # Highest weight - unique identifier
+                'normalised_phone': 4,   # High weight - unique identifier
+                'normalised_mobile': 4,  # High weight - unique identifier  
+                'address': 2     # Lower weight - less reliable for exact matching
             },
-            'minimum_should_match': 1
+            'concurrent_search': True  # Enable concurrent execution by default
         }
+    
+    def get_search_config(self, user_settings: dict = None) -> dict:
+        """
+        Get search configuration merging defaults with user settings.
+        
+        Args:
+            user_settings: User settings dictionary (can contain 'field_scores' key)
+            
+        Returns:
+            Merged search configuration
+        """
+        # Start with default configuration
+        config = self.default_search_config.copy()
+        
+        # If user settings provided, merge them
+        if user_settings:
+            # Merge field_scores configuration
+            if 'field_scores' in user_settings:
+                user_field_scores = user_settings['field_scores']
+                
+                # Merge fuzzy_max_edits
+                if 'fuzzy_max_edits' in user_field_scores:
+                    config['fuzzy_max_edits'].update(user_field_scores['fuzzy_max_edits'])
+                
+                # Merge boost_weights
+                if 'boost_weights' in user_field_scores:
+                    config['boost_weights'].update(user_field_scores['boost_weights'])
+            
+            # Merge concurrent_search setting
+            if 'concurrent_search' in user_settings:
+                config['concurrent_search'] = user_settings['concurrent_search']
+        
+        return config
     
     @log_function_call()
     def find_potential_duplicates(self, search_criteria: CustomerSearchCriteria, 
                                 limit: int = 10, search_score_threshold: float = 0.0, 
+                                user_settings: dict = None,
                                 include_explain: bool = False) -> Tuple[List[Dict[str, Any]], float, Dict[str, Any]]:
         """
         Find potential duplicate customers using Atlas Search with optional explain plan.
@@ -46,6 +84,7 @@ class AtlasSearchService:
             search_criteria: Customer search criteria
             limit: Maximum number of results
             search_score_threshold: Minimum Atlas Search score threshold
+            user_settings: User settings containing field_scores configuration
             include_explain: If True, include execution plan and metadata
             
         Returns:
@@ -55,7 +94,7 @@ class AtlasSearchService:
         
         try:
             # Build Atlas Search pipeline
-            pipeline = self._build_search_pipeline(search_criteria, limit, search_score_threshold)
+            pipeline = self._build_search_pipeline(search_criteria, limit, search_score_threshold, user_settings)
             
             logger.info(
                 "Executing Atlas Search for duplicate detection",
@@ -81,9 +120,21 @@ class AtlasSearchService:
                     'search_pipeline': pipeline
                 }
             else:
-                # Use regular aggregate for backward compatibility when explain not needed
-                results = self.db_operations.aggregate(pipeline)
-                execution_metadata = {}
+                # Even when explain is not needed, we still need execution stats for the UI
+                search_result = self.db_operations.atlas_search_with_explain(
+                    pipeline=pipeline,
+                    collection_name=None,
+                    timeout_ms=10000,
+                    include_explain=False,
+                    include_metadata=True
+                )
+                results = search_result['results']
+                execution_metadata = {
+                    'execution_stats': search_result.get('execution_stats', {}),
+                    'search_metadata': search_result.get('search_metadata', {}),
+                    'explain_plan': None,  # No explain plan when not requested
+                    'search_pipeline': pipeline
+                }
             
             search_time = time.time() - start_time
             
@@ -255,17 +306,23 @@ class AtlasSearchService:
                 return False, f"Atlas Search test failed: {str(e)}"
     
     def _build_search_pipeline(self, search_criteria: CustomerSearchCriteria, 
-                             limit: int, search_score_threshold: float) -> List[Dict[str, Any]]:
+                             limit: int, search_score_threshold: float, user_settings: dict = None) -> List[Dict[str, Any]]:
         """Build MongoDB Atlas Search aggregation pipeline."""
         should_conditions = []
         criteria_dict = search_criteria.to_dict()
         
-        # Map API field names to database field names
+        # Get current search configuration (defaults + user overrides)
+        search_config = self.get_search_config(user_settings)
+        
+        # Map API field names to database field names and their config keys
         field_mapping = {
             'first_name': 'FirstName',
             'last_name': 'LastName',
             'email': 'Email',
-            'phone': ['NormalisedPhone', 'NormalisedMobile'],  # Search both phone fields
+            'phone': {  # Phone field maps to multiple database fields with separate configs
+                'NormalisedPhone': 'normalised_phone',
+                'NormalisedMobile': 'normalised_mobile'
+            },
             'address': 'FormattedPostalAddressDescription'
         }
         
@@ -296,16 +353,16 @@ class AtlasSearchService:
                     logger.warning(f"Invalid phone in search criteria: {e}")
                     continue
             
-            # Handle phone field which maps to multiple database fields
-            if isinstance(db_fields, list):
-                # Create search conditions for each phone field
-                for db_field in db_fields:
+            # Handle phone field which maps to multiple database fields with separate configs
+            if isinstance(db_fields, dict):
+                # Create search conditions for each phone field using their specific config
+                for db_field, config_key in db_fields.items():
                     condition = {
                         "text": {
                             "query": value,
                             "path": db_field,
-                            "fuzzy": {"maxEdits": self.search_config['fuzzy_max_edits'].get(field, 1)},
-                            "score": {"boost": {"value": self.search_config['boost_weights'].get(field, 1)}}
+                            "fuzzy": {"maxEdits": search_config['fuzzy_max_edits'].get(config_key, 1)},
+                            "score": {"boost": {"value": search_config['boost_weights'].get(config_key, 1)}}
                         }
                     }
                     should_conditions.append(condition)
@@ -316,8 +373,8 @@ class AtlasSearchService:
                 "text": {
                     "query": value,
                     "path": db_fields,
-                    "fuzzy": {"maxEdits": self.search_config['fuzzy_max_edits'].get(field, 1)},
-                    "score": {"boost": {"value": self.search_config['boost_weights'].get(field, 1)}}
+                    "fuzzy": {"maxEdits": search_config['fuzzy_max_edits'].get(field, 1)},
+                    "score": {"boost": {"value": search_config['boost_weights'].get(field, 1)}}
                 }
             }
             should_conditions.append(condition)
@@ -337,12 +394,15 @@ class AtlasSearchService:
         if minimum_should_match > 1:
             search_compound["minimumShouldMatch"] = minimum_should_match
         
+        # Get concurrent setting from user preferences (defaults to True)
+        use_concurrent = search_config.get('concurrent_search', True) if search_config else True
+        
         # Build the complete aggregation pipeline
         pipeline = [
             {
                 "$search": {
                     "compound": search_compound,
-                    "concurrent": True  # Enable parallel execution for better performance
+                    "concurrent": use_concurrent  # Enable/disable parallel execution based on user setting
                 }
             },
             {

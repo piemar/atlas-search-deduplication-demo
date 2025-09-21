@@ -81,6 +81,7 @@ class DuplicateDetectionService:
                 search_criteria=search_criteria,
                 limit=effective_settings['max_results'] * 2,  # Over-fetch for better filtering
                 search_score_threshold=effective_settings['search_score_threshold'],
+                user_settings=effective_settings,
                 include_explain=include_explain
             )
             
@@ -154,7 +155,7 @@ class DuplicateDetectionService:
                 search_criteria=search_criteria,
                 duplicates=final_duplicates,
                 total_candidates_examined=len(search_results),
-                search_time_seconds=total_time,
+                search_time_seconds=search_time,  # Fixed: Use pure Atlas Search time, not total time
                 performance_metrics=performance_metrics,
                 demo_info=demo_info,
                 execution_stats=execution_metadata.get('execution_stats', {}),
@@ -177,9 +178,9 @@ class DuplicateDetectionService:
                 search_criteria=search_criteria,
                 duplicates=[],
                 total_candidates_examined=0,
-                search_time_seconds=total_time,
+                search_time_seconds=0,  # No valid search time in error case
                 error=str(e),
-                execution_stats={'error': str(e)},
+                execution_stats={'error': str(e), 'total_time_ms': round(total_time * 1000, 2)},
                 search_metadata={},
                 explain_plan=None,
                 search_pipeline=None
@@ -507,7 +508,8 @@ class DuplicateDetectionService:
                     similarity_score=similarity_score,
                     search_score=result.get('search_score', 0.0),
                     confidence_level=confidence,
-                    matched_fields=matched_fields
+                    matched_fields=matched_fields,
+                    raw_document=result  # Store raw database document
                 )
                 
                 # Add demo breakdown if requested
@@ -574,7 +576,8 @@ class DuplicateDetectionService:
                     similarity_score=similarity_score,
                     search_score=result.get('search_score', 0.0),
                     confidence_level=confidence,
-                    matched_fields=matched_fields
+                    matched_fields=matched_fields,
+                    raw_document=result  # Store raw database document
                 )
                 
                 # Add demo breakdown if requested

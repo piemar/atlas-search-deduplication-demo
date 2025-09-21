@@ -171,6 +171,7 @@ class DuplicateCandidate:
     confidence_level: 'ConfidenceLevel'
     demo_breakdown: Optional[Dict[str, Any]] = None
     matched_fields: List[str] = field(default_factory=list)
+    raw_document: Optional[Dict[str, Any]] = None  # Store raw database document
     
     @property
     def _id(self):

@@ -175,6 +175,64 @@
                 </div>
             </div>
             
+            <!-- Concurrent Search -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="material-icons" style="margin-right: 8px;">speed</span>
+                        Concurrent Search Execution
+                    </h2>
+                    <p class="card-subtitle">Enable parallel execution for faster Atlas Search performance</p>
+                </div>
+                <div class="card-content">
+                    <div class="form-field">
+                        <div style="display: flex; align-items: flex-start; gap: 16px; padding: 16px; background: var(--gray-50); border-radius: 8px;">
+                            <div class="demo-toggle-switch {{ 'active' if settings.concurrent_search else '' }}" 
+                                 onclick="toggleConcurrentSearch()">
+                                <div class="demo-toggle-thumb"></div>
+                            </div>
+                            <div style="flex: 1;">
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                    <span class="material-icons">speed</span>
+                                    <strong>Enable Concurrent Search</strong>
+                                </div>
+                                <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px; line-height: 1.4;">
+                                    Enables parallel execution within Atlas Search queries for improved performance. Allows multiple search operations to run simultaneously within a single query.
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <input type="checkbox" id="concurrent_search" name="concurrent_search" 
+                               {{ 'checked' if settings.concurrent_search else '' }} style="display: none;">
+                        
+                        {% if settings.concurrent_search %}
+                        <div class="alert alert-success" style="margin-top: 16px;">
+                            <span class="material-icons">flash_on</span>
+                            <div>
+                                <h4 style="margin: 0 0 8px 0; font-size: 16px; font-weight: 600;">Concurrent Execution Active:</h4>
+                                <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6;">
+                                    <li>Atlas Search queries run with parallel execution</li>
+                                    <li>Improved performance for complex search operations</li>
+                                    <li>Faster duplicate detection results</li>
+                                    <li>Better resource utilization on MongoDB Atlas</li>
+                                </ul>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-warning" style="margin-top: 16px;">
+                            <span class="material-icons">warning</span>
+                            <div>
+                                <h4 style="margin: 0 0 8px 0; font-size: 16px; font-weight: 600;">Sequential Execution Mode:</h4>
+                                <p style="margin: 0; font-size: 14px; line-height: 1.6;">
+                                    Searches will run sequentially, which may result in slower performance but can be useful for debugging or resource-constrained environments.
+                                </p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
             <!-- Form Actions -->
             <div class="card">
                 <div class="card-actions">
@@ -312,8 +370,63 @@ function toggleDemoMode() {
     const checkbox = document.getElementById('demo_mode');
     const toggle = document.querySelector('.demo-toggle-switch');
     
+    // Update visual state immediately for responsiveness
     checkbox.checked = !checkbox.checked;
     toggle.classList.toggle('active', checkbox.checked);
+    
+    // Send request to backend
+    fetch('{{ url_for("web.toggle_demo_mode") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    }).then(response => {
+        if (response.ok) {
+            location.reload(); // Reload to show updated state
+        } else {
+            console.error('Failed to toggle demo mode');
+            // Revert visual state if backend request failed
+            checkbox.checked = !checkbox.checked;
+            toggle.classList.toggle('active', checkbox.checked);
+        }
+    }).catch(error => {
+        console.error('Error toggling demo mode:', error);
+        // Revert visual state if request failed
+        checkbox.checked = !checkbox.checked;
+        toggle.classList.toggle('active', checkbox.checked);
+    });
+}
+
+function toggleConcurrentSearch() {
+    const checkbox = document.getElementById('concurrent_search');
+    const toggles = document.querySelectorAll('.demo-toggle-switch');
+    const concurrentToggle = toggles[1]; // Second toggle (concurrent search)
+    
+    // Update visual state immediately for responsiveness
+    checkbox.checked = !checkbox.checked;
+    concurrentToggle.classList.toggle('active', checkbox.checked);
+    
+    // Send request to backend
+    fetch('{{ url_for("web.toggle_concurrent_search") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    }).then(response => {
+        if (response.ok) {
+            location.reload(); // Reload to show updated state and alerts
+        } else {
+            console.error('Failed to toggle concurrent search');
+            // Revert visual state if backend request failed
+            checkbox.checked = !checkbox.checked;
+            concurrentToggle.classList.toggle('active', checkbox.checked);
+        }
+    }).catch(error => {
+        console.error('Error toggling concurrent search:', error);
+        // Revert visual state if request failed
+        checkbox.checked = !checkbox.checked;
+        concurrentToggle.classList.toggle('active', checkbox.checked);
+    });
 }
 
 function resetSettings() {

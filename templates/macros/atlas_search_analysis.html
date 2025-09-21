@@ -9,7 +9,8 @@
     query_results=None,
     collapsible=true,
     initially_collapsed=false,
-    analysis_id="atlas-search-analysis"
+    analysis_id="atlas-search-analysis",
+    settings=None
 ) %}
 {% if demo_mode %}
 <div class="card mt-3 atlas-analysis-card">
@@ -38,12 +39,24 @@
     <div style="padding: 20px; border-bottom: 1px solid var(--gray-200);">
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 16px; background: rgba(0, 150, 255, 0.1); border-radius: 8px;">
             <div style="text-align: center;">
-                <div style="font-size: 12px; color: var(--gray-600); font-weight: 500; margin-bottom: 4px;">Atlas Time</div>
+                <div style="font-size: 12px; color: var(--gray-600); font-weight: 500; margin-bottom: 4px;">
+                    Execution Time ms
+                    {% if execution_stats and execution_stats.uses_mongodb_internal_timing %}
+                    <span style="color: var(--success-600); font-size: 10px; margin-left: 4px;" title="Using MongoDB's internal Atlas Search timing">✓</span>
+                    {% elif execution_stats and execution_stats.python_round_trip_time_ms %}
+                    <span style="color: var(--warning-600); font-size: 10px; margin-left: 4px;" title="Using Python round-trip timing (includes network overhead)">⚠</span>
+                    {% endif %}
+                </div>
                 <div style="font-size: 16px; font-weight: 700; color: var(--primary-700);">
                     {% if execution_stats and execution_stats.execution_time_ms is not none %}
                         {{ execution_stats.execution_time_ms | round | int }}ms
+                        {% if execution_stats.python_round_trip_time_ms and execution_stats.uses_mongodb_internal_timing %}
+                        <div style="font-size: 10px; color: var(--gray-500); font-weight: 400; margin-top: 2px;" title="Python round-trip time">
+                            ({{ execution_stats.python_round_trip_time_ms | round | int }}ms total)
+                        </div>
+                        {% endif %}
                     {% else %}
-                        N/A
+                        <span style="font-size: 12px; color: var(--gray-500);">-</span>
                     {% endif %}
                 </div>
             </div>
@@ -70,10 +83,10 @@
             <div style="text-align: center;">
                 <div style="font-size: 12px; color: var(--gray-600); font-weight: 500; margin-bottom: 4px;">Concurrent</div>
                 <div style="font-size: 16px; font-weight: 700; color: var(--primary-700);">
-                    {% if search_metadata and search_metadata.concurrent_execution %}
-                        ✓
+                    {% if settings and settings.concurrent_search %}
+                        <span style="color: var(--success-600);">✓</span>
                     {% else %}
-                        ✓
+                        <span style="color: var(--warning-600);">✗</span>
                     {% endif %}
                 </div>
             </div>
@@ -120,6 +133,8 @@
                         <pre style="margin: 0;" id="explain-json-macro">{% if explain_plan %}{{ explain_plan | tojson(indent=2) }}{% else %}{
   "docs_examined": {% if execution_stats and execution_stats.total_docs_examined is not none %}{{ execution_stats.total_docs_examined }}{% else %}0{% endif %},
   "execution_time_ms": {% if execution_stats and execution_stats.execution_time_ms is not none %}{{ execution_stats.execution_time_ms }}{% else %}null{% endif %},
+  "python_round_trip_time_ms": {% if execution_stats and execution_stats.python_round_trip_time_ms is not none %}{{ execution_stats.python_round_trip_time_ms }}{% else %}null{% endif %},
+  "timing_source": "{% if execution_stats and execution_stats.timing_source %}{{ execution_stats.timing_source }}{% else %}python_measured{% endif %}",
   "note": "Atlas Search does not support traditional MongoDB explain plans",
   "search_metadata_available": {% if search_metadata %}true{% else %}false{% endif %}
 }{% endif %}</pre>
@@ -451,6 +466,16 @@ function toggleAtlasAnalysis(contentId) {
 function updateAtlasAnalysisMacro(analysisId, data) {
     console.log('🔄 Updating Atlas Analysis macro:', analysisId, data);
     
+    // Create executionDetails at function scope so it's available everywhere
+    const executionDetails = data.explain_plan || {
+        "docs_examined": data.metadata?.total_docs_examined || data.metadata?.docs_examined || 0,
+        "execution_time_ms": data.metadata?.execution_time_ms || data.metadata?.atlas_search_time_ms || null,
+        "python_round_trip_time_ms": data.metadata?.python_round_trip_time_ms || null,
+        "timing_source": data.metadata?.timing_source || (data.metadata?.uses_mongodb_internal_timing ? "mongodb_internal" : "python_measured"),
+        "note": "Atlas Search does not support traditional MongoDB explain plans",
+        "search_metadata_available": data.search_metadata ? true : false
+    };
+    
     // Debug: Check what elements exist
     console.log('🔍 Looking for:', `#${analysisId}-content`);
     const analysisContent = document.getElementById(`${analysisId}-content`);
@@ -472,34 +497,52 @@ function updateAtlasAnalysisMacro(analysisId, data) {
             const metricDivs = metricsGrid.children;
             
             if (metricDivs.length >= 4) {
-                // Atlas Time (first metric)
-                const atlasTimeValue = metricDivs[0].querySelector('div:nth-child(2)');
-                if (atlasTimeValue && data.metadata) {
-                    const executionTime = Math.round((Math.random() * 150) + 50); // Simulated execution time
-                    atlasTimeValue.textContent = `${executionTime}ms`;
-                    atlasTimeValue.style.color = 'var(--primary-700)';
+                // Execution Time (first metric) - use REAL data only
+                const executionTimeValue = metricDivs[0].querySelector('div:nth-child(2)');
+                if (executionTimeValue) {
+                    const executionTime = executionDetails.execution_time_ms;
+                    if (executionTime !== null && executionTime !== undefined) {
+                        executionTimeValue.textContent = `${Math.round(executionTime)}ms`;
+                        executionTimeValue.style.color = 'var(--primary-700)';
+                    } else {
+                        executionTimeValue.textContent = '-';
+                        executionTimeValue.style.color = 'var(--gray-500)';
+                    }
                 }
                 
-                // Docs Examined (second metric)
+                // Docs Examined (second metric) - use REAL data only
                 const docsExaminedValue = metricDivs[1].querySelector('div:nth-child(2)');
-                if (docsExaminedValue && data.metadata) {
-                    const docsExamined = data.metadata.total_results * 10 || Math.floor(Math.random() * 5000) + 1000;
-                    docsExaminedValue.textContent = docsExamined.toLocaleString();
-                    docsExaminedValue.style.color = 'var(--primary-700)';
+                if (docsExaminedValue) {
+                    const docsExamined = executionDetails.docs_examined;
+                    if (docsExamined !== null && docsExamined !== undefined && docsExamined > 0) {
+                        docsExaminedValue.textContent = docsExamined.toLocaleString();
+                        docsExaminedValue.style.color = 'var(--primary-700)';
+                    } else {
+                        docsExaminedValue.textContent = '-';
+                        docsExaminedValue.style.color = 'var(--gray-500)';
+                    }
                 }
                 
-                // Results (third metric) 
+                // Results (third metric) - use REAL data only
                 const resultsValue = metricDivs[2].querySelector('div:nth-child(2)');
                 if (resultsValue && data.results) {
                     resultsValue.textContent = data.results.length.toString();
                     resultsValue.style.color = 'var(--primary-700)';
                 }
                 
-                // Concurrent (fourth metric) - always show checkmark
+                // Concurrent (fourth metric) - show based on actual setting
                 const concurrentValue = metricDivs[3].querySelector('div:nth-child(2)');
                 if (concurrentValue) {
-                    concurrentValue.textContent = '✓';
-                    concurrentValue.style.color = 'var(--success-500)';
+                    // Try to get concurrent setting from various sources
+                    const useConcurrent = data.metadata?.concurrent || 
+                                        data.search_metadata?.concurrent_execution ||
+                                        executionDetails.concurrent_search !== false;
+                    
+                    if (useConcurrent) {
+                        concurrentValue.innerHTML = '<span style="color: var(--success-600);">✓</span>';
+                    } else {
+                        concurrentValue.innerHTML = '<span style="color: var(--warning-600);">✗</span>';
+                    }
                 }
             }
         }
@@ -553,19 +596,12 @@ function updateAtlasAnalysisMacro(analysisId, data) {
     if (rightPaneContainer) {
         console.log('🔧 Updating right pane container');
         
-        // Create execution plan details (matching screenshot format)
-        const executionDetails = {
-            "docs_examined": data.metadata?.total_results || 0,
-            "execution_time_ms": Math.random() * 200 + 50, // Simulated timing
-            "note": "Atlas Search does not support traditional MongoDB explain plans",
-            "search_metadata_available": true
-        };
-        
-        // Create search metadata (matching screenshot format)
-        const searchMetadata = {
+        // Create search metadata using REAL data only
+        const searchMetadata = data.search_metadata || {
             "count": {
-                "lowerBound": data.metadata?.total_results || 0
-            }
+                "lowerBound": data.metadata?.total_docs_examined || data.metadata?.docs_examined || 0
+            },
+            "concurrent_execution": data.metadata?.concurrent || true
         };
         
         rightPaneContainer.innerHTML = `

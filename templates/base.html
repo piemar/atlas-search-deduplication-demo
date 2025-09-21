@@ -40,6 +40,12 @@
                         </a>
                     </li>
                     <li class="sidebar-nav-item">
+                        <a href="{{ url_for('web.field_scores') }}" class="{{ 'active' if request.endpoint == 'web.field_scores' else '' }}">
+                            <span class="material-icons">tune</span>
+                            Field Scores
+                        </a>
+                    </li>
+                    <li class="sidebar-nav-item">
                         <a href="{{ url_for('web.settings_main') }}" class="{{ 'active' if request.endpoint == 'web.settings_main' else '' }}">
                             <span class="material-icons">settings</span>
                             Settings

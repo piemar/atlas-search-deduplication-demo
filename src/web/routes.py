@@ -24,13 +24,64 @@ DEFAULT_SETTINGS = {
     'high_confidence_threshold': 70,  # High confidence similarity %
     'medium_confidence_threshold': 40,  # Medium confidence similarity %
     'max_results': 10,  # Maximum duplicate results to show
-    'demo_mode': False  # Enable demo mode with detailed explanations
+    'demo_mode': False,  # Enable demo mode with detailed explanations
+    'concurrent_search': True,  # Enable concurrent execution for Atlas Search
+    'field_scores': {
+        'fuzzy_max_edits': {
+            'first_name': 2,
+            'last_name': 2,
+            'email': 1,
+            'normalised_phone': 1,
+            'normalised_mobile': 1,
+            'address': 2
+        },
+        'boost_weights': {
+            'first_name': 3,
+            'last_name': 3,
+            'email': 5,    # Highest weight - unique identifier
+            'normalised_phone': 4,   # High weight - unique identifier
+            'normalised_mobile': 4,  # High weight - unique identifier  
+            'address': 2     # Lower weight - less reliable for exact matching
+        }
+    }
 }
 
 def get_settings():
     """Get current threshold settings from session or defaults"""
     if 'settings' not in session:
         session['settings'] = DEFAULT_SETTINGS.copy()
+    else:
+        # Ensure backward compatibility - merge in any missing keys from defaults
+        current_settings = session['settings']
+        
+        # Check if field_scores is missing or incomplete
+        if 'field_scores' not in current_settings:
+            current_settings['field_scores'] = DEFAULT_SETTINGS['field_scores'].copy()
+        else:
+            # Ensure all field_scores sub-keys exist
+            if 'fuzzy_max_edits' not in current_settings['field_scores']:
+                current_settings['field_scores']['fuzzy_max_edits'] = DEFAULT_SETTINGS['field_scores']['fuzzy_max_edits'].copy()
+            else:
+                # Merge in any missing fuzzy_max_edits fields
+                for field, value in DEFAULT_SETTINGS['field_scores']['fuzzy_max_edits'].items():
+                    if field not in current_settings['field_scores']['fuzzy_max_edits']:
+                        current_settings['field_scores']['fuzzy_max_edits'][field] = value
+            
+            if 'boost_weights' not in current_settings['field_scores']:
+                current_settings['field_scores']['boost_weights'] = DEFAULT_SETTINGS['field_scores']['boost_weights'].copy()
+            else:
+                # Merge in any missing boost_weights fields
+                for field, value in DEFAULT_SETTINGS['field_scores']['boost_weights'].items():
+                    if field not in current_settings['field_scores']['boost_weights']:
+                        current_settings['field_scores']['boost_weights'][field] = value
+        
+        # Ensure concurrent_search setting exists (backward compatibility)
+        if 'concurrent_search' not in current_settings:
+            current_settings['concurrent_search'] = DEFAULT_SETTINGS['concurrent_search']
+        
+        # Update session with merged settings
+        session['settings'] = current_settings
+    
     return session['settings']
 
 def update_settings(new_settings):
@@ -237,7 +288,11 @@ def index():
                            stats=stats, 
                            settings=settings, 
                            templates=templates,
-                           demo_mode=settings.get('demo_mode', False))
+                           demo_mode=settings.get('demo_mode', False),
+                           execution_stats=None,  # No search performed yet
+                           search_metadata=None,
+                           explain_plan=None,
+                           search_pipeline=None)
 
 
 @web_bp.route('/health')
@@ -967,6 +1022,98 @@ def toggle_demo_mode():
     return redirect(request.referrer or url_for('web.index'))
 
 
+@web_bp.route('/toggle_concurrent_search', methods=['POST'])
+def toggle_concurrent_search():
+    """Quick toggle for concurrent search execution"""
+    settings = get_settings()
+    settings['concurrent_search'] = not settings.get('concurrent_search', True)
+    session['settings'] = settings
+    
+    status = "enabled" if settings['concurrent_search'] else "disabled"
+    flash(f'Concurrent search execution {status}!', 'success')
+    
+    logger.info(f"Concurrent search {status}", concurrent_search=settings['concurrent_search'])
+    
+    # Return to referring page or home
+    return redirect(request.referrer or url_for('web.index'))
+
+
+@web_bp.route('/field_scores', methods=['GET', 'POST'])
+def field_scores():
+    """Configure field scores for Atlas Search (fuzzy matching and boost weights)"""
+    if request.method == 'POST':
+        try:
+            settings = get_settings()
+            
+            def safe_int_conversion(form_field, default_value, min_val, max_val, field_name):
+                """Safely convert form field to integer with validation"""
+                try:
+                    raw_value = request.form.get(form_field, '').strip()
+                    if not raw_value:
+                        return default_value
+                    
+                    value = int(raw_value)
+                    if value < min_val or value > max_val:
+                        raise ValueError(f"{field_name} must be between {min_val} and {max_val}")
+                    return value
+                except ValueError as e:
+                    if "invalid literal" in str(e):
+                        raise ValueError(f"{field_name} must be a valid number")
+                    raise e
+            
+            # Extract fuzzy_max_edits settings with validation
+            fuzzy_max_edits = {}
+            fuzzy_max_edits['first_name'] = safe_int_conversion('fuzzy_first_name', 2, 0, 2, 'First Name Fuzzy')
+            fuzzy_max_edits['last_name'] = safe_int_conversion('fuzzy_last_name', 2, 0, 2, 'Last Name Fuzzy')  
+            fuzzy_max_edits['email'] = safe_int_conversion('fuzzy_email', 1, 0, 2, 'Email Fuzzy')
+            fuzzy_max_edits['normalised_phone'] = safe_int_conversion('fuzzy_normalised_phone', 1, 0, 2, 'Phone Fuzzy')
+            fuzzy_max_edits['normalised_mobile'] = safe_int_conversion('fuzzy_normalised_mobile', 1, 0, 2, 'Mobile Fuzzy')
+            fuzzy_max_edits['address'] = safe_int_conversion('fuzzy_address', 2, 0, 2, 'Address Fuzzy')
+            
+            # Extract boost_weights settings with validation
+            boost_weights = {}
+            boost_weights['first_name'] = safe_int_conversion('boost_first_name', 3, 1, 10, 'First Name Boost')
+            boost_weights['last_name'] = safe_int_conversion('boost_last_name', 3, 1, 10, 'Last Name Boost')
+            boost_weights['email'] = safe_int_conversion('boost_email', 5, 1, 10, 'Email Boost')
+            boost_weights['normalised_phone'] = safe_int_conversion('boost_normalised_phone', 4, 1, 10, 'Phone Boost')
+            boost_weights['normalised_mobile'] = safe_int_conversion('boost_normalised_mobile', 4, 1, 10, 'Mobile Boost')
+            boost_weights['address'] = safe_int_conversion('boost_address', 2, 1, 10, 'Address Boost')
+            
+            # Update field_scores in settings
+            settings['field_scores'] = {
+                'fuzzy_max_edits': fuzzy_max_edits,
+                'boost_weights': boost_weights
+            }
+            
+            session['settings'] = settings
+            flash('Field scores updated successfully!', 'success')
+            logger.info("Field scores updated", field_scores=settings['field_scores'])
+            
+        except ValueError as e:
+            logger.error("Invalid field scores data", error=str(e))
+            flash(f'Invalid input: {str(e)}', 'error')
+        except Exception as e:
+            logger.error("Error updating field scores", error=str(e))
+            flash('Error updating field scores. Please try again.', 'error')
+        
+        return redirect(url_for('web.field_scores'))
+    
+    # GET request - show current settings
+    settings = get_settings()
+    return render_template('field_scores.html', settings=settings)
+
+
+@web_bp.route('/field_scores/reset', methods=['POST'])
+def reset_field_scores():
+    """Reset field scores to optimal defaults"""
+    settings = get_settings()
+    settings['field_scores'] = DEFAULT_SETTINGS['field_scores'].copy()
+    session['settings'] = settings
+    flash('Field scores reset to optimal defaults!', 'success')
+    logger.info("Field scores reset to defaults")
+    return redirect(url_for('web.field_scores'))
+
+
 # Utility routes
 @web_bp.route('/test-connection')
 def test_connection():
@@ -1089,32 +1236,45 @@ def search_consumer_by_id(consumer_id):
         # Convert duplicates to template format
         duplicates = []
         for duplicate_candidate in results.duplicates:
-            # Customer.to_dict() already returns template field names, so use directly
-            dup_dict = duplicate_candidate.customer.to_dict()
+            # Use raw database document for consistent format with index page
+            if duplicate_candidate.raw_document:
+                dup_dict = duplicate_candidate.raw_document.copy()
+            else:
+                # Fallback to customer.to_dict(for_database=True) to get database field names
+                dup_dict = duplicate_candidate.customer.to_dict(for_database=True)
+            
+            # Add duplicate detection metadata
             dup_dict['similarity_score'] = duplicate_candidate.similarity_score
             dup_dict['matched_fields'] = getattr(duplicate_candidate, 'matched_fields', [])
             dup_dict['search_score'] = duplicate_candidate.search_score
             dup_dict['confidence_level'] = duplicate_candidate.confidence_level.to_dict()
             
-            # Add demo breakdown if demo mode is enabled
+            # Add demo breakdown if demo mode is enabled (using database field names)
             if settings.get('demo_mode', False):
                 demo_breakdown = {
-                    'first_name': {'score': 20 if dup_dict.get('first_name') else 0, 'max_score': 40},
-                    'last_name': {'score': 20 if dup_dict.get('last_name') else 0, 'max_score': 40}, 
-                    'email': {'score': 30 if dup_dict.get('email') else 0, 'max_score': 60},
-                    'phone': {'score': 15 if dup_dict.get('phone') else 0, 'max_score': 20},
-                    'address': {'score': 15 if dup_dict.get('address') else 0, 'max_score': 20}
+                    'FirstName': {'score': 20 if dup_dict.get('FirstName') else 0, 'max_score': 40},
+                    'LastName': {'score': 20 if dup_dict.get('LastName') else 0, 'max_score': 40}, 
+                    'Email': {'score': 30 if dup_dict.get('Email') else 0, 'max_score': 60},
+                    'Phone': {'score': 15 if (dup_dict.get('Phone') or dup_dict.get('NormalisedPhone')) else 0, 'max_score': 20},
+                    'FormattedPostalAddressDescription': {'score': 15 if dup_dict.get('FormattedPostalAddressDescription') else 0, 'max_score': 20}
                 }
                 dup_dict['demo_breakdown'] = demo_breakdown
                 logger.debug(f"🔍 DEMO DEBUG: demo_breakdown structure: {demo_breakdown}")
             
-            # Ensure _id is properly set for templates (to_dict() returns 'id', not '_id')
+            # Ensure _id is properly set for templates
             if duplicate_candidate.customer.id:
                 dup_dict['_id'] = str(duplicate_candidate.customer.id)
-            elif 'id' in dup_dict:
-                dup_dict['_id'] = dup_dict['id']
+            elif '_id' not in dup_dict and 'ObjectID' in dup_dict:
+                dup_dict['_id'] = str(dup_dict['ObjectID'])
+            
+            # Add template field name aliases for backward compatibility with templates
+            # This way templates can use either database names (FirstName) or template names (first_name)
+            dup_dict['first_name'] = dup_dict.get('FirstName')
+            dup_dict['last_name'] = dup_dict.get('LastName')  
+            dup_dict['email'] = dup_dict.get('Email')
+            dup_dict['phone'] = dup_dict.get('Phone') or dup_dict.get('NormalisedPhone') or dup_dict.get('NormalisedMobile')
+            dup_dict['address'] = dup_dict.get('FormattedPostalAddressDescription')
                 
-            # No need to call map_db_fields_to_template_fields since we already have template fields
             duplicates.append(dup_dict)
         
         # Get statistics with optimized counting
@@ -1165,7 +1325,8 @@ def search_consumer_by_id(consumer_id):
                              execution_stats=results.execution_stats,
                              search_metadata=results.search_metadata,
                              explain_plan=results.explain_plan,
-                             search_pipeline=results.search_pipeline)
+                             search_pipeline=results.search_pipeline,
+                             settings=settings)
         
     except Exception as e:
         logger.error(f"Failed to search consumer by ID: {e}", exc_info=True)
@@ -1450,35 +1611,61 @@ def api_merge_records():
 
 @web_bp.route('/api/execute-query', methods=['POST'])
 def execute_atlas_search_query():
-    """Execute Atlas Search query and return results for analysis"""
+    """Execute Atlas Search query and return results for analysis with real timing data"""
     try:
+        import time
+        
         data = request.get_json()
         pipeline = data.get('pipeline', [])
-        limit = data.get('limit', 10)
+        include_explain = data.get('include_explain', False)
         
         if not pipeline:
             return jsonify({'success': False, 'error': 'No pipeline provided'})
         
-        # Execute the Atlas Search pipeline
-        db_operations = current_app.db_operations
-        results = list(db_operations.collection.aggregate(pipeline))
+        # Execute with enhanced Atlas Search method to get real timing data
+        start_time = time.time()
+        
+        result_data = current_app.db_operations.atlas_search_with_explain(
+            pipeline=pipeline,
+            collection_name=None,
+            timeout_ms=30000,
+            include_explain=include_explain,
+            include_metadata=True
+        )
+        
+        client_execution_time = time.time() - start_time
         
         # Format results for analysis
         formatted_results = []
-        for result in results:
+        for result in result_data['results']:
             # Convert ObjectId to string for JSON serialization
             if '_id' in result:
                 result['_id'] = str(result['_id'])
             formatted_results.append(result)
         
+        # Extract real Atlas Search timing data
+        execution_stats = result_data.get('execution_stats', {})
+        execution_time_ms = execution_stats.get('execution_time_ms')
+        
         return jsonify({
             'success': True,
             'results': formatted_results,
+            'count': len(formatted_results),
             'metadata': {
                 'total_results': len(formatted_results),
+                'total_docs_examined': execution_stats.get('total_docs_examined', 0),
+                'result_count': len(formatted_results),
+                'execution_time_ms': execution_time_ms,  # Real Atlas Search time
+                'python_round_trip_time_ms': execution_stats.get('python_round_trip_time_ms'),
+                'timing_source': execution_stats.get('timing_source'),
+                'uses_mongodb_internal_timing': execution_stats.get('uses_mongodb_internal_timing', False),
+                'client_execution_time': round(client_execution_time, 3),
                 'pipeline_stages': len(pipeline),
-                'execution_time': 'N/A'  # Could add timing if needed
+                'concurrent': True
             },
+            'search_metadata': result_data.get('search_metadata', {}),
+            'execution_stats': execution_stats,
+            'explain_plan': result_data.get('explain_plan') if include_explain else None,
             'pipeline': pipeline
         })
         
