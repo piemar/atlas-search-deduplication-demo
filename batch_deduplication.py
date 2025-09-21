@@ -62,65 +62,230 @@ def calculate_similarity_score(doc1, doc2):
     
     return score
 
-def find_duplicates_batch(collection, documents, processed_ids):
-    """Find duplicates for a batch of documents"""
+def find_duplicates_batch_optimized(collection, documents, processed_ids):
+    """Find duplicates for a batch of documents using optimized batch processing"""
+    duplicate_groups = []
+    
+    # Filter out already processed documents
+    unprocessed_docs = [doc for doc in documents if doc["_id"] not in processed_ids]
+    
+    if not unprocessed_docs:
+        return duplicate_groups
+    
+    logger.info(f"Processing {len(unprocessed_docs)} unprocessed documents in optimized batch")
+    
+    # Build a single aggregation pipeline that processes multiple documents
+    # Use $facet to run multiple searches in parallel
+    facet_stages = {}
+    doc_lookup = {}
+    
+    for i, doc in enumerate(unprocessed_docs[:10]):  # Limit to 10 documents per batch for memory efficiency
+        stage_name = f"search_{i}"
+        doc_lookup[stage_name] = doc
+        
+        # Create search pipeline for this document
+        search_conditions = []
+        
+        if doc.get("first_name"):
+            search_conditions.append({
+                "text": {
+                    "query": doc["first_name"],
+                    "path": "first_name",
+                    "fuzzy": {"maxEdits": 2},
+                    "score": {"boost": {"value": 3}}
+                }
+            })
+        
+        if doc.get("last_name"):
+            search_conditions.append({
+                "text": {
+                    "query": doc["last_name"],
+                    "path": "last_name",
+                    "fuzzy": {"maxEdits": 2},
+                    "score": {"boost": {"value": 3}}
+                }
+            })
+        
+        if doc.get("email"):
+            search_conditions.append({
+                "text": {
+                    "query": doc["email"],
+                    "path": "email",
+                    "fuzzy": {"maxEdits": 1},
+                    "score": {"boost": {"value": 5}}
+                }
+            })
+        
+        if search_conditions:  # Only add if we have searchable fields
+            facet_stages[stage_name] = [
+                {
+                    "$search": {
+                        "compound": {
+                            "should": search_conditions
+                        }
+                    }
+                },
+                {
+                    "$addFields": {
+                        "search_score": {"$meta": "searchScore"}
+                    }
+                },
+                {
+                    "$match": {
+                        "_id": {"$ne": doc["_id"]},
+                        "search_score": {"$gte": 0.5}  # Server-side filtering
+                    }
+                },
+                {"$limit": 15},  # Reduced limit for efficiency
+                {
+                    "$project": {
+                        "first_name": 1,
+                        "last_name": 1,
+                        "email": 1,
+                        "phone": 1,
+                        "record_type": 1,
+                        "search_score": 1
+                    }
+                }
+            ]
+    
+    if not facet_stages:
+        return duplicate_groups
+    
+    # Execute batch search using $facet
+    try:
+        batch_pipeline = [{"$facet": facet_stages}]
+        batch_results = list(collection.aggregate(batch_pipeline))
+        
+        if not batch_results:
+            return duplicate_groups
+            
+        results = batch_results[0]
+        
+        # Process results for each document
+        for stage_name, candidates in results.items():
+            if not candidates:
+                continue
+                
+            original_doc = doc_lookup[stage_name]
+            
+            # Calculate similarity scores and filter
+            duplicates = []
+            for candidate in candidates:
+                similarity = calculate_similarity_score(original_doc, candidate)
+                if similarity >= SIMILARITY_THRESHOLD:
+                    candidate["similarity_score"] = similarity
+                    duplicates.append(candidate)
+            
+            if duplicates:
+                # Create duplicate group
+                group = {
+                    "master": original_doc,
+                    "duplicates": duplicates,
+                    "group_size": len(duplicates) + 1,
+                    "max_similarity": max(d["similarity_score"] for d in duplicates),
+                    "batch_processed": True
+                }
+                duplicate_groups.append(group)
+                
+                # Mark all documents in this group as processed
+                processed_ids.add(original_doc["_id"])
+                for dup in duplicates:
+                    processed_ids.add(dup["_id"])
+                    
+                logger.debug(f"Found {len(duplicates)} duplicates for document {original_doc['_id']}")
+        
+        # Process remaining documents individually (fallback for documents not in batch)
+        remaining_docs = unprocessed_docs[10:] if len(unprocessed_docs) > 10 else []
+        if remaining_docs:
+            individual_groups = find_duplicates_individual(collection, remaining_docs, processed_ids)
+            duplicate_groups.extend(individual_groups)
+            
+    except Exception as e:
+        logger.error(f"Batch processing failed, falling back to individual processing: {e}")
+        # Fallback to individual processing if batch fails
+        individual_groups = find_duplicates_individual(collection, unprocessed_docs, processed_ids)
+        duplicate_groups.extend(individual_groups)
+    
+    return duplicate_groups
+
+def find_duplicates_individual(collection, documents, processed_ids):
+    """Fallback individual processing for documents"""
     duplicate_groups = []
     
     for doc in documents:
         if doc["_id"] in processed_ids:
             continue
             
-        # Search for similar documents
-        query = {
-            "$search": {
-                "compound": {
-                    "should": [
-                        {
-                            "text": {
-                                "query": doc["first_name"],
-                                "path": "first_name",
-                                "fuzzy": {"maxEdits": 2},
-                                "score": {"boost": {"value": 3}}
-                            }
-                        },
-                        {
-                            "text": {
-                                "query": doc["last_name"],
-                                "path": "last_name",
-                                "fuzzy": {"maxEdits": 2},
-                                "score": {"boost": {"value": 3}}
-                            }
-                        },
-                        {
-                            "text": {
-                                "query": doc["email"],
-                                "path": "email",
-                                "fuzzy": {"maxEdits": 1},
-                                "score": {"boost": {"value": 5}}
-                            }
-                        }
-                    ],
-                    "minimumShouldMatch": 1
-                }
-            }
-        }
-        
-        pipeline = [
-            query,
-            {
-                "$addFields": {
-                    "search_score": {"$meta": "searchScore"}
-                }
-            },
-            {
-                "$match": {
-                    "_id": {"$ne": doc["_id"]}
-                }
-            },
-            {"$limit": 20}
-        ]
-        
         try:
+            # Optimized individual search
+            search_conditions = []
+            
+            if doc.get("first_name"):
+                search_conditions.append({
+                    "text": {
+                        "query": doc["first_name"],
+                        "path": "first_name",
+                        "fuzzy": {"maxEdits": 2},
+                        "score": {"boost": {"value": 3}}
+                    }
+                })
+            
+            if doc.get("last_name"):
+                search_conditions.append({
+                    "text": {
+                        "query": doc["last_name"],
+                        "path": "last_name",
+                        "fuzzy": {"maxEdits": 2},
+                        "score": {"boost": {"value": 3}}
+                    }
+                })
+            
+            if doc.get("email"):
+                search_conditions.append({
+                    "text": {
+                        "query": doc["email"],
+                        "path": "email",
+                        "fuzzy": {"maxEdits": 1},
+                        "score": {"boost": {"value": 5}}
+                    }
+                })
+            
+            if not search_conditions:
+                continue
+            
+            pipeline = [
+                {
+                    "$search": {
+                        "compound": {
+                            "should": search_conditions
+                        }
+                    }
+                },
+                {
+                    "$addFields": {
+                        "search_score": {"$meta": "searchScore"}
+                    }
+                },
+                {
+                    "$match": {
+                        "_id": {"$ne": doc["_id"]},
+                        "search_score": {"$gte": 0.5}  # Server-side filtering
+                    }
+                },
+                {"$limit": 15},
+                {
+                    "$project": {
+                        "first_name": 1,
+                        "last_name": 1,
+                        "email": 1,
+                        "phone": 1,
+                        "record_type": 1,
+                        "search_score": 1
+                    }
+                }
+            ]
+            
             candidates = list(collection.aggregate(pipeline))
             
             # Calculate similarity scores and filter
@@ -137,7 +302,8 @@ def find_duplicates_batch(collection, documents, processed_ids):
                     "master": doc,
                     "duplicates": duplicates,
                     "group_size": len(duplicates) + 1,
-                    "max_similarity": max(d["similarity_score"] for d in duplicates)
+                    "max_similarity": max(d["similarity_score"] for d in duplicates),
+                    "batch_processed": False
                 }
                 duplicate_groups.append(group)
                 
@@ -148,7 +314,7 @@ def find_duplicates_batch(collection, documents, processed_ids):
                     
         except Exception as e:
             logger.error(f"Error processing document {doc['_id']}: {e}")
-            
+    
     return duplicate_groups
 
 def main():
@@ -173,15 +339,24 @@ def main():
             return
             
         logger.info(f"Processing {total_docs:,} documents in batches of {BATCH_SIZE}")
-        logger.info(f"Similarity threshold: {SIMILARITY_THRESHOLD}%")
+        logger.info(f"Similarity threshold: {SIMILARITY_THRESHOLD} points")
+        logger.info(f"Using optimized batch processing with server-side filtering")
         
-        # Process in batches
+        # Process in batches with optimized cursor and projection
         processed_ids = set()
         all_duplicate_groups = []
         batch_num = 0
         start_time = time.time()
         
-        cursor = collection.find({})
+        # Use projection to reduce data transfer
+        cursor = collection.find({}, {
+            "_id": 1,
+            "first_name": 1, 
+            "last_name": 1,
+            "email": 1,
+            "phone": 1,
+            "record_type": 1
+        }).batch_size(BATCH_SIZE)  # Optimize cursor batch size
         
         while True:
             # Get next batch
@@ -200,8 +375,8 @@ def main():
             batch_num += 1
             logger.info(f"Processing batch {batch_num} ({len(batch)} documents)")
             
-            # Find duplicates in this batch
-            duplicate_groups = find_duplicates_batch(collection, batch, processed_ids)
+            # Find duplicates in this batch using optimized processing
+            duplicate_groups = find_duplicates_batch_optimized(collection, batch, processed_ids)
             all_duplicate_groups.extend(duplicate_groups)
             
             if duplicate_groups:

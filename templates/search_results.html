@@ -2,95 +2,202 @@
 
 {% block title %}Search Results - Customer Lookup{% endblock %}
 
+{% block page_title %}Customer Search Results{% endblock %}
+
 {% block content %}
+
+<!-- Page Header -->
 <div class="page-header">
-    <h1>Customer Search Results</h1>
-    <p class="subtitle">Found {{ customers|length }} customers matching your search criteria</p>
+    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+        <div>
+            <h1 class="page-title">Customer Search Results</h1>
+            <p class="page-subtitle">Found {{ customers|length }} customers matching your search criteria</p>
+        </div>
+        <a href="{{ url_for('web.index') }}" class="btn btn-outlined">
+            <span class="material-icons">arrow_back</span>
+            New Search
+        </a>
+    </div>
 </div>
 
 <!-- Search Criteria Summary -->
-<div class="search-summary">
-    <h3>🔍 Search Criteria Used:</h3>
-    <div class="search-criteria-grid">
-        {% for field, value in search_criteria.items() %}
-        <div class="search-field">
-            <span class="field-name">{{ field.replace('_', ' ').title() }}:</span>
-            <span class="field-value">{{ value }}</span>
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons" style="margin-right: 8px;">search</span>
+            Search Criteria Used
+        </h2>
+        <p class="card-subtitle">The following criteria were used to find customers</p>
+    </div>
+    <div class="card-content">
+        <div class="grid-auto-fit">
+            {% for field, value in search_criteria.items() %}
+            {% if value %}
+            <div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--gray-50); border-radius: 8px;">
+                <span style="font-weight: 600; color: var(--on-surface); font-size: 14px;">
+                    {% if field == 'FirstName' %}First Name
+                    {% elif field == 'LastName' %}Last Name
+                    {% elif field == 'Email' %}Email Address
+                    {% elif field == 'Phone' %}Phone Number
+                    {% elif field == 'FormattedPostalAddressDescription' %}Address
+                    {% else %}{{ field.replace('_', ' ').title() }}
+                    {% endif %}
+                </span>
+                <span style="background: var(--white); padding: 8px 12px; border-radius: 6px; font-family: var(--font-family-mono); font-size: 14px; border: 1px solid var(--gray-200);">
+                    {{ value }}
+                </span>
+            </div>
+            {% endif %}
+            {% endfor %}
         </div>
-        {% endfor %}
     </div>
 </div>
 
-<!-- Results Summary -->
 {% if customers %}
-<div class="results-summary">
-    <div class="summary-card">
-        <div class="summary-number">{{ customers|length }}</div>
-        <div class="summary-label">Customers Found</div>
+<!-- Results Summary Metrics -->
+<div class="metrics-grid mb-3">
+    <div class="metric-card">
+        <div class="metric-icon success">
+            <span class="material-icons">people</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Customers Found</div>
+            <div class="metric-value">{{ customers|length }}</div>
+            <div class="metric-change positive">
+                <span class="material-icons">search</span>
+                Search Results
+            </div>
+        </div>
     </div>
     
-    <div class="summary-card">
-        <div class="summary-number">{{ stats.total_records or 0 }}</div>
-        <div class="summary-label">Total Database Records</div>
+    <div class="metric-card">
+        <div class="metric-icon primary">
+            <span class="material-icons">storage</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Total Records</div>
+            <div class="metric-value">{{ "{:,}".format(stats.total_records) if stats.total_records else 'N/A' }}</div>
+            <div class="metric-change">
+                <span class="material-icons">database</span>
+                In Database
+            </div>
+        </div>
     </div>
     
-    <div class="summary-card">
-        <div class="summary-number">{{ search_criteria|length }}</div>
-        <div class="summary-label">Search Fields Used</div>
+    <div class="metric-card">
+        <div class="metric-icon warning">
+            <span class="material-icons">tune</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Search Fields</div>
+            <div class="metric-value">{{ search_criteria|length }}</div>
+            <div class="metric-change">
+                <span class="material-icons">filter_list</span>
+                Criteria Used
+            </div>
+        </div>
+    </div>
+    
+    {% set original_count = customers | selectattr("record_type", "equalto", "original") | list | length %}
+    {% set duplicate_count = customers | selectattr("record_type", "equalto", "duplicate") | list | length %}
+    
+    <div class="metric-card">
+        <div class="metric-icon {{ 'success' if original_count > duplicate_count else 'warning' }}">
+            <span class="material-icons">{{ 'verified' if original_count > duplicate_count else 'content_copy' }}</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Record Quality</div>
+            <div class="metric-value">{{ original_count }}/{{ duplicate_count }}</div>
+            <div class="metric-change">
+                <span class="material-icons">analytics</span>
+                Original/Duplicates
+            </div>
+        </div>
     </div>
 </div>
 
 <!-- Customer Results Table -->
-<div class="customers-table-container">
-    <table class="customers-table">
+<div class="data-table">
+    <table>
         <thead>
             <tr>
-                <th>Customer ID</th>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Phone</th>
-                <th>Address</th>
                 <th>Type</th>
+                <th>Customer</th>
+                <th>Contact Information</th>
+                <th>Address</th>
                 <th>Actions</th>
             </tr>
         </thead>
         <tbody>
             {% for customer in customers %}
-            <tr class="customer-row" {% if loop.first %}style="background-color: #f0f8ff;"{% endif %}>
-                <td class="customer-id-cell">
-                    <span class="customer-id">{{ customer._id }}</span>
+            <tr class="customer-row" style="cursor: pointer;" onclick="window.location.href='{{ url_for('web.search_consumer_by_id', consumer_id=customer._id) }}'">
+                <td>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <div class="confidence-badge {{ 'high' if customer.record_type == 'original' else 'medium' }}">
+                            {% if customer.record_type == 'duplicate' %}
+                            Duplicate
+                            {% else %}
+                            Original
+                            {% endif %}
+                        </div>
+                        <div style="font-family: var(--font-family-mono); font-size: 10px; color: var(--on-surface-variant); text-transform: uppercase;">
+                            {{ customer._id|string|truncate(8, True, '') }}...
+                        </div>
+                    </div>
                 </td>
-                <td class="customer-name">
-                    <strong>{{ customer.first_name or 'N/A' }} {{ customer.last_name or 'N/A' }}</strong>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="user-avatar">{{ (customer.first_name or 'U')[0] }}{{ (customer.last_name or 'U')[0] }}</div>
+                        <div>
+                            <div style="font-weight: 600; color: var(--on-surface);">
+                                {{ customer.first_name or 'Unknown' }} {{ customer.last_name or 'Unknown' }}
+                            </div>
+                            <div style="font-size: 12px; color: var(--on-surface-variant); font-family: var(--font-family-mono);">
+                                ID: {{ customer._id }}
+                            </div>
+                        </div>
+                    </div>
                 </td>
-                <td class="customer-email">
-                    {{ customer.email or 'N/A' }}
-                </td>
-                <td class="customer-phone">
-                    {{ customer.phone or 'N/A' }}
-                </td>
-                <td class="customer-address">
-                    {{ (customer.address or 'N/A')[:50] }}{% if customer.address and customer.address|length > 50 %}...{% endif %}
-                </td>
-                <td class="record-type-cell">
-                    <span class="record-type record-type-{{ customer.record_type or 'original' }}">
-                        {% if customer.record_type == 'duplicate' %}
-                            🔍 Duplicate
-                        {% else %}
-                            ✨ Original
+                <td>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        {% if customer.email %}
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="material-icons" style="font-size: 16px; color: var(--on-surface-variant);">email</span>
+                            <span class="text-truncate" title="{{ customer.email }}">{{ customer.email }}</span>
+                        </div>
                         {% endif %}
-                    </span>
+                        {% if customer.phone %}
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="material-icons" style="font-size: 16px; color: var(--on-surface-variant);">phone</span>
+                            <span>{{ customer.phone }}</span>
+                        </div>
+                        {% endif %}
+                        {% if not customer.email and not customer.phone %}
+                        <span style="color: var(--on-surface-variant); font-style: italic;">No contact info</span>
+                        {% endif %}
+                    </div>
                 </td>
-
-                <td class="customer-actions">
-                    <div class="customer-actions">
-                        <a href="{{ url_for('search_consumer_by_id', consumer_id=customer._id) }}" 
-                           class="btn btn-small btn-primary" title="View full profile and check for duplicates">
-                            👤 View Profile
+                <td>
+                    {% if customer.address %}
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="material-icons" style="font-size: 16px; color: var(--on-surface-variant);">home</span>
+                        <span class="text-truncate" title="{{ customer.address }}">{{ customer.address }}</span>
+                    </div>
+                    {% else %}
+                    <span style="color: var(--on-surface-variant); font-style: italic;">No address</span>
+                    {% endif %}
+                </td>
+                <td class="action-cell" onclick="event.stopPropagation();">
+                    <div style="display: flex; gap: 8px;">
+                        <a href="{{ url_for('web.search_consumer_by_id', consumer_id=customer._id) }}" 
+                           class="btn btn-small btn-contained" title="Find duplicate records for this customer">
+                            <span class="material-icons">search</span>
+                            Find Duplicates
                         </a>
-                        <a href="{{ url_for('update_customer', consumer_id=customer._id) }}" 
-                           class="btn btn-small btn-outline" title="Update customer information">
-                            ✏️ Edit
+                        <a href="{{ url_for('web.update_customer', consumer_id=customer._id) }}" 
+                           class="btn btn-small btn-outlined" title="Edit customer information">
+                            <span class="material-icons">edit</span>
+                            Edit
                         </a>
                     </div>
                 </td>
@@ -100,241 +207,191 @@
     </table>
 </div>
 
-<!-- Search Actions -->
-<div class="search-actions">
-    <a href="{{ url_for('index') }}" class="btn btn-secondary">
-        🔍 New Search
-    </a>
-    <a href="{{ url_for('browse_consumers') }}" class="btn btn-outline">
-        📋 Duplicate Management
-    </a>
-    <a href="{{ url_for('customer_management') }}" class="btn btn-outline">
-        ➕ Add New Customer
-    </a>
+<!-- Action Buttons -->
+<div class="card mt-3">
+    <div class="card-content">
+        <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+            <a href="{{ url_for('web.index') }}" class="btn btn-contained">
+                <span class="material-icons">search</span>
+                New Search
+            </a>
+            <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-outlined">
+                <span class="material-icons">list</span>
+                Duplicate Management
+            </a>
+            <a href="{{ url_for('web.customer_management') }}" class="btn btn-outlined">
+                <span class="material-icons">person_add</span>
+                Add New Customer
+            </a>
+        </div>
+    </div>
 </div>
 
 {% else %}
 <!-- No Results Found -->
-<div class="no-results">
-    <div class="no-results-icon">🔍</div>
-    <h2>No Customers Found</h2>
-    <p>No customers match your search criteria. Try adjusting your search terms.</p>
-    
-    <div class="search-suggestions">
-        <h4>Search Tips:</h4>
-        <ul>
-            <li>Try using partial names instead of full names</li>
-            <li>Check spelling of email addresses</li>
-            <li>Use fewer search fields for broader results</li>
-            <li>Try searching by just first name or last name</li>
-        </ul>
-    </div>
-    
-    <div class="no-results-actions">
-        <a href="{{ url_for('index') }}" class="btn btn-primary">
-            🔍 Try Different Search
-        </a>
-        <a href="{{ url_for('browse_consumers') }}" class="btn btn-secondary">
-            📋 Duplicate ManagementTj
-        </a>
+<div class="card">
+    <div class="card-content" style="text-align: center; padding: 48px 24px;">
+        <div class="metric-icon primary" style="margin: 0 auto 24px auto; width: 64px; height: 64px;">
+            <span class="material-icons" style="font-size: 32px;">search_off</span>
+        </div>
+        <h2 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: var(--on-surface);">No Customers Found</h2>
+        <p style="margin: 0 0 32px 0; color: var(--on-surface-variant); font-size: 16px; line-height: 1.5; max-width: 500px; margin-left: auto; margin-right: auto;">
+            No customers match your search criteria. Try adjusting your search terms or using fewer fields for broader results.
+        </p>
+        
+        <!-- Search Tips -->
+        <div class="card" style="max-width: 600px; margin: 0 auto 32px auto; text-align: left;">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <span class="material-icons" style="margin-right: 8px;">tips_and_updates</span>
+                    Search Tips
+                </h3>
+                <p class="card-subtitle">Try these suggestions to improve your search results</p>
+            </div>
+            <div class="card-content">
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <span class="material-icons" style="color: var(--primary-500); margin-top: 2px;">lightbulb</span>
+                        <span>Use partial names instead of full names (e.g., "John" instead of "Jonathan")</span>
+                    </div>
+                    <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <span class="material-icons" style="color: var(--primary-500); margin-top: 2px;">spellcheck</span>
+                        <span>Double-check spelling of names and email addresses</span>
+                    </div>
+                    <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <span class="material-icons" style="color: var(--primary-500); margin-top: 2px;">tune</span>
+                        <span>Use fewer search fields for broader results</span>
+                    </div>
+                    <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <span class="material-icons" style="color: var(--primary-500); margin-top: 2px;">person_search</span>
+                        <span>Try searching by just first name or last name alone</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+            <a href="{{ url_for('web.index') }}" class="btn btn-contained">
+                <span class="material-icons">search</span>
+                Try Different Search
+            </a>
+            <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-outlined">
+                <span class="material-icons">list</span>
+                Browse All Customers
+            </a>
+        </div>
     </div>
 </div>
 {% endif %}
 
-<style>
-/* Search Results Specific Styles */
-.search-summary {
-    background: #f8f9fa;
-    border: 1px solid #dee2e6;
-    border-radius: 8px;
-    padding: 1.5rem;
-    margin-bottom: 2rem;
-}
+<!-- Atlas Search Query Preview & Execute -->
+{% from 'macros/atlas_search_query_preview.html' import atlas_search_query_preview %}
+{{ atlas_search_query_preview(
+    demo_mode=demo_mode,
+    title="Atlas Search Query Preview",
+    subtitle="Live preview of the Atlas Search query that was executed to find these customers",
+    execute_button_text="Execute Query",
+    execute_function_name="executeAtlasSearchQuery",
+    button_id="execute-atlas-query-btn-search",
+    query_preview_id="query-preview-search",
+    collapsible=true,
+    initially_collapsed=false,
+    settings=settings,
+    search_pipeline=search_pipeline
+) }}
 
-.search-criteria-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
-    margin-top: 1rem;
-}
+<!-- Atlas Search Analysis (Demo Mode Only) -->
+{% from 'macros/atlas_search_analysis.html' import atlas_search_analysis %}
+{{ atlas_search_analysis(
+    search_pipeline=search_pipeline,
+    execution_stats=execution_stats,
+    search_metadata=search_metadata,
+    explain_plan=explain_plan,
+    demo_mode=demo_mode,
+    subtitle="View the executed duplicate detection query results and performance statistics",
+    left_pane_title="Query Results",
+    query_results=customers_json,
+    settings=settings
+) }}
 
-.search-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
 
-.field-name {
-    font-weight: 600;
-    color: #495057;
-    font-size: 0.875rem;
-}
-
-.field-value {
-    background: #fff;
-    padding: 0.5rem;
-    border-radius: 4px;
-    border: 1px solid #ced4da;
-    font-family: monospace;
-}
-
-/* Customer Table Styling */
-.customers-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 0;
-    background: #fff;
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
-
-.customers-table thead {
-    background: #2c3e50;
-    color: white;
-}
-
-.customers-table th {
-    padding: 12px 16px;
-    font-weight: 600;
-    text-align: left;
-    font-size: 0.875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.customers-table td {
-    padding: 10px 16px;
-    border-bottom: 1px solid #e9ecef;
-    vertical-align: middle;
-    font-size: 0.875rem;
-}
-
-.customer-row:hover {
-    background-color: #f8f9fa;
-}
-
-.customer-id-cell {
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-    font-size: 0.75rem;
-    color: #495057;
-    background: #f8f9fa;
-    border-radius: 4px;
-    padding: 4px 8px;
-    display: inline-block;
-}
-
-.customer-name {
-    font-weight: 600;
-    color: #2c3e50;
-}
-
-.customer-email {
-    color: #495057;
-    font-family: monospace;
-    font-size: 0.8rem;
-}
-
-.customer-phone {
-    color: #495057;
-    font-family: monospace;
-    font-size: 0.8rem;
-}
-
-.customer-address {
-    color: #6c757d;
-    font-size: 0.8rem;
-    max-width: 200px;
-}
-
-.record-type {
-    padding: 4px 8px;
-    border-radius: 12px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    display: inline-block;
-}
-
-.record-type-original {
-    background: #d4edda;
-    color: #155724;
-    border: 1px solid #c3e6cb;
-}
-
-.record-type-duplicate {
-    background: #fff3cd;
-    color: #856404;
-    border: 1px solid #ffeaa7;
-}
-
-.search-suggestions {
-    background: #e7f3ff;
-    border: 1px solid #b3d9ff;
-    border-radius: 6px;
-    padding: 1rem;
-    margin: 1.5rem 0;
-    text-align: left;
-}
-
-.search-suggestions h4 {
-    margin-top: 0;
-    color: #0056b3;
-}
-
-.search-suggestions ul {
-    margin-bottom: 0;
-    padding-left: 1.5rem;
-}
-
-.search-suggestions li {
-    margin-bottom: 0.5rem;
-    color: #495057;
-}
-
-.action-buttons {
-    display: flex;
-    gap: 0.25rem;
-    flex-wrap: nowrap;
-    align-items: center;
-    justify-content: flex-end;
-}
-
-.customers-table-container {
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    overflow: hidden;
-    margin-bottom: 2rem;
-}
-
-.search-actions {
-    margin-top: 2rem;
-    text-align: center;
-    display: flex;
-    gap: 1rem;
-    justify-content: center;
-    flex-wrap: wrap;
-}
-
-/* Responsive Design */
-@media (max-width: 768px) {
-    .customers-table-container {
-        overflow-x: auto;
+<script>
+// Atlas Search Query Preview Integration for Search Results Page
+function updateQueryPreview() {
+    // Get the search criteria from the page to build the search form data
+    const searchCriteria = {{ search_criteria | tojson | safe }};
+    
+    // Build formData object for the macro
+    const formData = {
+        firstName: searchCriteria.FirstName || '',
+        lastName: searchCriteria.LastName || '',
+        email: searchCriteria.Email || '',
+        phone: searchCriteria.Phone || '',
+        address: searchCriteria.FormattedPostalAddressDescription || ''
+    };
+    
+    if (typeof updateAtlasQueryPreviewMacro === 'function') {
+        updateAtlasQueryPreviewMacro('query-preview-search', formData);
     }
     
-    .search-criteria-grid {
-        grid-template-columns: 1fr;
-    }
-    
-    .action-buttons {
-        flex-direction: column;
-    }
-    
-    .search-actions {
-        flex-direction: column;
-        align-items: center;
+    // Enable the execute button since we have valid search criteria
+    const executeButton = document.getElementById('execute-atlas-query-btn-search');
+    if (executeButton) {
+        executeButton.disabled = false;
+        executeButton.style.background = 'var(--success-500)';
+        executeButton.style.cursor = 'pointer';
     }
 }
-</style>
+
+// Initialize the query preview when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    // Wait a bit for the macro to be fully loaded
+    setTimeout(updateQueryPreview, 100);
+    
+    // Add hover effects to customer rows
+    const customerRows = document.querySelectorAll('.customer-row');
+    customerRows.forEach(row => {
+        row.addEventListener('mouseenter', function() {
+            this.style.backgroundColor = 'var(--gray-50)';
+        });
+        row.addEventListener('mouseleave', function() {
+            this.style.backgroundColor = '';
+        });
+    });
+});
+
+function executeAtlasSearchQuery() {
+    // Get search criteria for the query
+    const searchCriteria = {{ search_criteria | tojson | safe }};
+    
+    // Build the request data
+    const requestData = {
+        first_name: searchCriteria.FirstName || '',
+        last_name: searchCriteria.LastName || '',
+        email: searchCriteria.Email || '',
+        phone: searchCriteria.Phone || '',
+        address: searchCriteria.FormattedPostalAddressDescription || ''
+    };
+    
+    // Submit form to search endpoint
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("web.search_customers") }}';
+    
+    // Add form fields
+    Object.keys(requestData).forEach(key => {
+        if (requestData[key]) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = key;
+            input.value = requestData[key];
+            form.appendChild(input);
+        }
+    });
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+</script>
+
 {% endblock %}
-

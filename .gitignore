@@ -3,6 +3,8 @@
 .env.local
 .env.production
 .env.*.local
+terraform/.terraform/
+terraform/.terraform.lock.hcl
 # Python
 __pycache__/
 *.py[cod]
@@ -34,3 +36,5 @@ wheels/
 # OS
 .DS_Store
 Thumbs.db
+logs/atlas_search_errors.log
+logs/atlas_search.log

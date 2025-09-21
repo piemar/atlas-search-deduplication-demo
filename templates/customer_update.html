@@ -2,89 +2,147 @@
 
 {% block title %}Update Customer - Customer Support System{% endblock %}
 
+{% block page_title %}Update Customer Information{% endblock %}
+
 {% block content %}
+
+<!-- Page Header -->
 <div class="page-header">
-    <h1>Update Customer Information</h1>
-    <p class="subtitle">Modify customer details. System will check for duplicates if significant changes are made.</p>
+    <div class="page-header-content">
+        <div class="page-header-main">
+            <h1 class="page-title">Update Customer Information</h1>
+            <p class="page-subtitle">Modify customer details. System will check for duplicates if significant changes are made.</p>
+        </div>
+        <div class="page-header-actions">
+            <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-outlined">
+                <span class="material-icons">arrow_back</span>
+                Back to Browse
+            </a>
+        </div>
+    </div>
 </div>
 
-<div class="update-container">
-    <div class="current-info">
-        <h3>Current Customer Information</h3>
-        <div class="customer-summary">
-            <div class="summary-item">
-                <strong>Name:</strong> {{ customer.first_name }} {{ customer.last_name }}
+<!-- Current Customer Information -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons">person</span>
+            Current Customer Information
+        </h2>
+        <p class="card-subtitle">Customer ID: <span style="font-family: var(--font-family-mono);">{{ customer._id }}</span></p>
+    </div>
+    <div class="card-content">
+        <div class="grid-2">
+            <div class="comparison-field">
+                <span class="comparison-field-label">Name:</span>
+                <span class="comparison-field-value">{{ customer.first_name }} {{ customer.last_name }}</span>
             </div>
-            <div class="summary-item">
-                <strong>Email:</strong> {{ customer.email or 'Not provided' }}
+            <div class="comparison-field">
+                <span class="comparison-field-label">Email:</span>
+                <span class="comparison-field-value">{{ customer.email or 'Not provided' }}</span>
             </div>
-            <div class="summary-item">
-                <strong>Phone:</strong> {{ customer.phone or 'Not provided' }}
+            <div class="comparison-field">
+                <span class="comparison-field-label">Phone:</span>
+                <span class="comparison-field-value">{{ customer.phone or 'Not provided' }}</span>
             </div>
-            <div class="summary-item">
-                <strong>Record Type:</strong> 
-                <span class="record-type record-type-{{ customer.record_type }}">
-                    {{ customer.record_type.title() }}
-                </span>
+            <div class="comparison-field">
+                <span class="comparison-field-label">Address:</span>
+                <span class="comparison-field-value">{{ customer.address or 'Not provided' }}</span>
             </div>
         </div>
     </div>
-    
-    <form method="POST" class="update-form">
-        <div class="form-section">
-            <h3>Update Information</h3>
-            <p class="form-description">Modify the fields that need to be updated.</p>
-            
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="first_name">First Name *</label>
+</div>
+<!-- Update Form -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons">edit</span>
+            Update Information
+        </h2>
+        <p class="card-subtitle">Modify the fields that need to be updated</p>
+    </div>
+    <div class="card-content">
+        <form method="POST" id="updateCustomerForm">
+            <div class="grid-2">
+                <div class="form-field">
+                    <label class="form-label" for="first_name">
+                        <span class="material-icons" style="font-size: 16px;">person</span>
+                        First Name *
+                    </label>
                     <input type="text" id="first_name" name="first_name" required 
-                           value="{{ customer.first_name }}" class="form-input">
+                           value="{{ customer.first_name }}" class="form-input" 
+                           placeholder="Enter first name">
                 </div>
                 
-                <div class="form-group">
-                    <label for="last_name">Last Name *</label>
+                <div class="form-field">
+                    <label class="form-label" for="last_name">
+                        <span class="material-icons" style="font-size: 16px;">person_outline</span>
+                        Last Name *
+                    </label>
                     <input type="text" id="last_name" name="last_name" required 
-                           value="{{ customer.last_name }}" class="form-input">
+                           value="{{ customer.last_name }}" class="form-input"
+                           placeholder="Enter last name">
                 </div>
                 
-                <div class="form-group">
-                    <label for="email">Email Address</label>
+                <div class="form-field">
+                    <label class="form-label" for="email">
+                        <span class="material-icons" style="font-size: 16px;">email</span>
+                        Email Address
+                    </label>
                     <input type="email" id="email" name="email" 
-                           value="{{ customer.email or '' }}" class="form-input">
+                           value="{{ customer.email or '' }}" class="form-input"
+                           placeholder="Enter email address">
                 </div>
                 
-                <div class="form-group">
-                    <label for="phone">Phone Number</label>
+                <div class="form-field">
+                    <label class="form-label" for="phone">
+                        <span class="material-icons" style="font-size: 16px;">phone</span>
+                        Phone Number
+                    </label>
                     <input type="tel" id="phone" name="phone" 
-                           value="{{ customer.phone or '' }}" class="form-input">
+                           value="{{ customer.phone or '' }}" class="form-input"
+                           placeholder="Enter phone number">
                 </div>
             </div>
             
-            <div class="form-group">
-                <label for="address">Address</label>
+            <div class="form-field">
+                <label class="form-label" for="address">
+                    <span class="material-icons" style="font-size: 16px;">home</span>
+                    Address
+                </label>
                 <textarea id="address" name="address" rows="3" 
-                          class="form-input">{{ customer.address or '' }}</textarea>
+                          class="form-input" placeholder="Enter full address">{{ customer.address or '' }}</textarea>
             </div>
-            
-            <div class="form-actions">
-                <button type="submit" class="btn btn-primary">
-                    ✏️ Update Customer
-                </button>
-                <a href="{{ url_for('search_consumer_by_id', consumer_id=customer._id) }}" 
-                   class="btn btn-secondary">
-                    Cancel
-                </a>
-            </div>
-        </div>
-    </form>
-</div>
-
-<div class="update-notice">
-    <div class="notice-icon">ℹ️</div>
-    <div class="notice-content">
-        <h4>Duplicate Detection</h4>
-        <p>If the updated information matches existing customers, you'll be alerted before the changes are saved.</p>
+        </form>
+    </div>
+    <div class="card-actions">
+        <button type="submit" form="updateCustomerForm" class="btn btn-contained">
+            <span class="material-icons">save</span>
+            Update Customer
+        </button>
+        <a href="{{ url_for('web.search_consumer_by_id', consumer_id=customer._id) }}" 
+           class="btn btn-outlined">
+            <span class="material-icons">cancel</span>
+            Cancel
+        </a>
     </div>
 </div>
+
+<!-- Information Notice -->
+<div class="card mb-3" style="background: var(--primary-50); border-color: var(--primary-200);">
+    <div class="card-content">
+        <div style="display: flex; align-items: flex-start; gap: var(--spacing-3);">
+            <span class="material-icons" style="color: var(--primary-600); font-size: 24px;">info</span>
+            <div>
+                <h4 style="margin: 0 0 var(--spacing-1) 0; font-weight: 600; color: var(--primary-800);">
+                    Duplicate Detection
+                </h4>
+                <p style="margin: 0; color: var(--primary-700);">
+                    If the updated information matches existing customers, you'll be alerted before the changes are saved.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}

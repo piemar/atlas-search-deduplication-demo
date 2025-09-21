@@ -2,104 +2,273 @@
 
 {% block title %}Customer Management - Customer Support System{% endblock %}
 
+{% block page_title %}Customer Management{% endblock %}
+
 {% block content %}
+
+<!-- Page Header -->
 <div class="page-header">
-    <h1>Customer Management</h1>
-    <p class="subtitle">Add new customers or update existing customer information. System automatically checks for duplicates.</p>
+    <h1 class="page-title">Customer Management</h1>
+    <p class="page-subtitle">Add new customers or update existing customer information. System automatically checks for duplicates.</p>
 </div>
 
-<div class="management-container">
-    <div class="management-section">
-        <h2>Add New Customer</h2>
-        <p class="section-description">When a new customer calls, add their information here. System will check for existing records.</p>
-        
-        <form method="POST" action="{{ url_for('add_customer') }}" class="customer-form">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="first_name">First Name *</label>
+<!-- Customer Management Workflow - Top Section -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">Customer Management Workflow</h2>
+        <p class="card-subtitle">How the system handles customer additions and updates</p>
+    </div>
+    <div class="card-content">
+        <div class="grid-3">
+            <div style="text-align: center; padding: 24px;">
+                <div class="metric-icon success" style="margin: 0 auto 16px auto;">
+                    <span class="material-icons">person_add</span>
+                </div>
+                <h4 style="margin-bottom: 8px; font-size: 16px; font-weight: 600;">Adding Customers</h4>
+                <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px;">System automatically checks for duplicates before creating new records.</p>
+            </div>
+            
+            <div style="text-align: center; padding: 24px;">
+                <div class="metric-icon warning" style="margin: 0 auto 16px auto;">
+                    <span class="material-icons">warning</span>
+                </div>
+                <h4 style="margin-bottom: 8px; font-size: 16px; font-weight: 600;">Duplicate Detection</h4>
+                <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px;">If duplicates are found, you'll be prompted to use existing record or proceed anyway.</p>
+            </div>
+            
+            <div style="text-align: center; padding: 24px;">
+                <div class="metric-icon primary" style="margin: 0 auto 16px auto;">
+                    <span class="material-icons">merge</span>
+                </div>
+                <h4 style="margin-bottom: 8px; font-size: 16px; font-weight: 600;">Record Merging</h4>
+                <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px;">Options to merge information or use the best existing customer record.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add New Customer -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons" style="margin-right: 8px;">person_add</span>
+            Add New Customer
+        </h2>
+        <p class="card-subtitle">When a new customer calls, add their information here. System will check for existing records.</p>
+    </div>
+    <div class="card-content">
+        <form method="POST" action="{{ url_for('web.add_customer') }}">
+            <div class="grid-2">
+                <div class="form-field">
+                    <label class="form-label" for="first_name">
+                        <span class="material-icons" style="font-size: 16px;">person</span>
+                        First Name *
+                    </label>
                     <input type="text" id="first_name" name="first_name" required class="form-input" placeholder="Customer's first name">
+                    <div class="form-helper-text">Required field - customer's given name</div>
                 </div>
                 
-                <div class="form-group">
-                    <label for="last_name">Last Name *</label>
+                <div class="form-field">
+                    <label class="form-label" for="last_name">
+                        <span class="material-icons" style="font-size: 16px;">person</span>
+                        Last Name *
+                    </label>
                     <input type="text" id="last_name" name="last_name" required class="form-input" placeholder="Customer's last name">
+                    <div class="form-helper-text">Required field - customer's family name</div>
                 </div>
-                
-                <div class="form-group">
-                    <label for="email">Email Address</label>
+            </div>
+            
+            <div class="grid-2">
+                <div class="form-field">
+                    <label class="form-label" for="email">
+                        <span class="material-icons" style="font-size: 16px;">email</span>
+                        Email Address
+                    </label>
                     <input type="email" id="email" name="email" class="form-input" placeholder="customer@email.com">
+                    <div class="form-helper-text">Used for duplicate detection and communication</div>
                 </div>
                 
-                <div class="form-group">
-                    <label for="phone">Phone Number</label>
+                <div class="form-field">
+                    <label class="form-label" for="phone">
+                        <span class="material-icons" style="font-size: 16px;">phone</span>
+                        Phone Number
+                    </label>
                     <input type="tel" id="phone" name="phone" class="form-input" placeholder="(555) 123-4567">
+                    <div class="form-helper-text">Primary contact number for support calls</div>
                 </div>
             </div>
             
-            <div class="form-group">
-                <label for="address">Address (Optional)</label>
-                <textarea id="address" name="address" rows="3" class="form-input" placeholder="Customer's full address"></textarea>
+            <div class="form-field">
+                <label class="form-label" for="address">
+                    <span class="material-icons" style="font-size: 16px;">home</span>
+                    Address (Optional)
+                </label>
+                <textarea id="address" name="address" rows="3" class="form-textarea" placeholder="Customer's full address"></textarea>
+                <div class="form-helper-text">Complete address helps with duplicate detection accuracy</div>
             </div>
             
-            <div class="form-actions">
-                <button type="submit" class="btn btn-primary">
-                    ➕ Add Customer
-                </button>
-                <button type="reset" class="btn btn-secondary">
+            <div class="card-actions">
+                <button type="reset" class="btn btn-outlined">
+                    <span class="material-icons">clear</span>
                     Clear Form
+                </button>
+                <button type="submit" class="btn btn-contained">
+                    <span class="material-icons">person_add</span>
+                    Add Customer
                 </button>
             </div>
         </form>
     </div>
-    
-    <div class="management-divider">
-        <span>OR</span>
+</div>
+
+<!-- Update Customer Options -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons" style="margin-right: 8px;">edit</span>
+            Update Existing Customer
+        </h2>
+        <p class="card-subtitle">Find and update existing customer information when they call with changes</p>
     </div>
-    
-    <div class="management-section">
-        <h2>Update Existing Customer</h2>
-        <p class="section-description">Find and update existing customer information when they call with changes.</p>
-        
-        <div class="update-options">
-            <div class="update-card">
-                <div class="update-icon">🔍</div>
-                <h3>Search & Update</h3>
-                <p>Look up a customer first, then update their information from the results.</p>
-                <a href="{{ url_for('index') }}" class="btn btn-outline">
-                    Search Customers
-                </a>
+    <div class="card-content">
+        <div class="grid-2">
+            <div class="card" style="cursor: pointer; transition: all 0.2s;" onclick="window.location.href='{{ url_for('web.index') }}'">
+                <div class="card-content">
+                    <div style="display: flex; align-items: flex-start; gap: 16px;">
+                        <div class="metric-icon primary">
+                            <span class="material-icons">search</span>
+                        </div>
+                        <div style="flex: 1;">
+                            <h3 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 600;">Search & Update</h3>
+                            <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px; line-height: 1.4;">
+                                Look up a customer first, then update their information from the results.
+                            </p>
+                            <div style="margin-top: 16px;">
+                                <div class="btn btn-outlined" style="pointer-events: none;">
+                                    <span class="material-icons">search</span>
+                                    Search Customers
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
             
-            <div class="update-card">
-                <div class="update-icon">📋</div>
-                <h3>Browse & Update</h3>
-                <p>Browse the customer database and select a customer to update.</p>
-                <a href="{{ url_for('browse_consumers') }}" class="btn btn-outline">
-                    Duplicate Management
-                </a>
+            <div class="card" style="cursor: pointer; transition: all 0.2s;" onclick="window.location.href='{{ url_for('web.browse_consumers') }}'">
+                <div class="card-content">
+                    <div style="display: flex; align-items: flex-start; gap: 16px;">
+                        <div class="metric-icon success">
+                            <span class="material-icons">list</span>
+                        </div>
+                        <div style="flex: 1;">
+                            <h3 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 600;">Browse & Update</h3>
+                            <p style="margin: 0; color: var(--on-surface-variant); font-size: 14px; line-height: 1.4;">
+                                Browse the customer database and select a customer to update.
+                            </p>
+                            <div style="margin-top: 16px;">
+                                <div class="btn btn-outlined" style="pointer-events: none;">
+                                    <span class="material-icons">list</span>
+                                    Duplicate Management
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="help-section">
-    <h3>Customer Management Workflow</h3>
-    <div class="help-grid">
-        <div class="help-card">
-            <div class="help-icon">➕</div>
-            <h4>Adding Customers</h4>
-            <p>System automatically checks for duplicates before creating new records.</p>
+<!-- Demo Mode Information -->
+{% if demo_mode %}
+<div class="card mt-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons" style="margin-right: 8px;">info</span>
+            Demo Mode: Customer Management
+        </h2>
+        <p class="card-subtitle">Understanding the customer management process</p>
+    </div>
+    <div class="card-content">
+        <div class="alert-info" style="margin-bottom: 16px;">
+            <span class="material-icons">lightbulb</span>
+            When you add a customer, the system performs intelligent duplicate detection using MongoDB Atlas Search.
         </div>
-        <div class="help-card">
-            <div class="help-icon">⚠️</div>
-            <h4>Duplicate Detection</h4>
-            <p>If duplicates are found, you'll be prompted to use existing record or proceed anyway.</p>
-        </div>
-        <div class="help-card">
-            <div class="help-icon">🔄</div>
-            <h4>Record Merging</h4>
-            <p>Options to merge information or use the best existing customer record.</p>
+        
+        <div class="grid-2">
+            <div>
+                <h4 style="margin-bottom: 12px; font-size: 16px; font-weight: 600; color: var(--primary-700);">
+                    <span class="material-icons" style="font-size: 18px; margin-right: 4px;">psychology</span>
+                    Duplicate Detection Process
+                </h4>
+                <ul style="margin: 0; padding-left: 20px; color: var(--on-surface-variant); font-size: 14px; line-height: 1.6;">
+                    <li>Fuzzy text matching on names (handles typos)</li>
+                    <li>Exact matching on email addresses</li>
+                    <li>Phone number normalization and matching</li>
+                    <li>Address similarity comparison</li>
+                    <li>Confidence scoring (0-100%)</li>
+                </ul>
+            </div>
+            
+            <div>
+                <h4 style="margin-bottom: 12px; font-size: 16px; font-weight: 600; color: var(--success-700);">
+                    <span class="material-icons" style="font-size: 18px; margin-right: 4px;">speed</span>
+                    Performance Benefits
+                </h4>
+                <ul style="margin: 0; padding-left: 20px; color: var(--on-surface-variant); font-size: 14px; line-height: 1.6;">
+                    <li>Sub-second search on millions of records</li>
+                    <li>Real-time duplicate prevention</li>
+                    <li>Reduces customer frustration</li>
+                    <li>Improves data quality</li>
+                    <li>Saves operational costs</li>
+                </ul>
+            </div>
         </div>
     </div>
 </div>
+{% endif %}
+
+<script>
+// Add hover effects to action cards
+document.addEventListener('DOMContentLoaded', function() {
+    const actionCards = document.querySelectorAll('.card[onclick]');
+    actionCards.forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-4px)';
+            this.style.boxShadow = 'var(--elevation-8)';
+        });
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+            this.style.boxShadow = 'var(--elevation-2)';
+        });
+    });
+    
+    // Form validation feedback
+    const form = document.querySelector('form[action*="add_customer"]');
+    if (form) {
+        const requiredFields = form.querySelectorAll('input[required]');
+        requiredFields.forEach(field => {
+            field.addEventListener('blur', function() {
+                const formField = this.closest('.form-field');
+                if (this.value.trim() === '') {
+                    formField.classList.add('form-error');
+                    let helperText = formField.querySelector('.form-helper-text');
+                    if (helperText) {
+                        helperText.textContent = 'This field is required';
+                    }
+                } else {
+                    formField.classList.remove('form-error');
+                    // Restore original helper text
+                    let helperText = formField.querySelector('.form-helper-text');
+                    if (helperText && field.name === 'first_name') {
+                        helperText.textContent = 'Required field - customer\'s given name';
+                    } else if (helperText && field.name === 'last_name') {
+                        helperText.textContent = 'Required field - customer\'s family name';
+                    }
+                }
+            });
+        });
+    }
+});
+</script>
 {% endblock %}

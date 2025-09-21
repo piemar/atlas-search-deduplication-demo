@@ -74,8 +74,7 @@ This document provides a comprehensive technical guide to the MongoDB Atlas Sear
             "score": {"boost": {"value": 5}}
           }
         }
-      ],
-      "minimumShouldMatch": 1
+      ]
     }
   }
 }
@@ -124,8 +123,7 @@ This document provides a comprehensive technical guide to the MongoDB Atlas Sear
   {
     "$search": {
       "compound": {
-        "should": [...],
-        "minimumShouldMatch": 1
+        "should": [...]
       }
     }
   },

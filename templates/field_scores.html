@@ -1,0 +1,660 @@
+{% extends "base.html" %}
+
+{% block title %}Field Scores Configuration{% endblock %}
+
+{% block content %}
+<div class="content-header">
+    <h1>
+        <i class="material-icons">tune</i>
+        Field Scores Configuration
+    </h1>
+    <p class="subtitle">Configure fuzzy matching and boost weights for duplicate detection</p>
+</div>
+
+<div class="field-scores-container">
+    <!-- Configuration Guide Section -->
+    <div class="guide-section">
+        <div class="section-header">
+            <h2>
+                <i class="material-icons">help_outline</i>
+                Configuration Guide
+            </h2>
+        </div>
+        <div class="guide-content">
+            <div class="guide-item">
+                <h3>Fuzzy Matching (Max Edits)</h3>
+                <p>Controls how many character differences are allowed when matching text. Higher values are more lenient but may produce false positives.</p>
+                <ul>
+                    <li><strong>0</strong>: Exact matches only</li>
+                    <li><strong>1</strong>: Allow 1 character difference (typos)</li>
+                    <li><strong>2</strong>: Allow 2 character differences (more flexible)</li>
+                </ul>
+            </div>
+            
+            <div class="guide-item">
+                <h3>Boost Weights</h3>
+                <p>Controls the importance of each field in the search relevance score. Higher values prioritize matches on that field.</p>
+                <ul>
+                    <li><strong>1-2</strong>: Low importance (address, optional fields)</li>
+                    <li><strong>3-4</strong>: Medium importance (names, phones)</li>
+                    <li><strong>5+</strong>: High importance (unique identifiers like email)</li>
+                </ul>
+            </div>
+
+            <div class="field-priority-order">
+                <h3>Recommended Field Priority</h3>
+                <div class="priority-list">
+                    <div class="priority-item high">
+                        <span class="rank">1.</span>
+                        <strong>Email</strong> - Unique identifier, highest priority
+                    </div>
+                    <div class="priority-item high">
+                        <span class="rank">2.</span>
+                        <strong>Phone Numbers</strong> - Strong identifiers when available
+                    </div>
+                    <div class="priority-item medium">
+                        <span class="rank">3.</span>
+                        <strong>Names</strong> - Important but can have variations
+                    </div>
+                    <div class="priority-item low">
+                        <span class="rank">4.</span>
+                        <strong>Address</strong> - Less reliable, format variations
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Field Configuration Section -->
+    <div class="config-section">
+        <div class="section-header">
+            <h2>
+                <i class="material-icons">settings</i>
+                Field Configuration
+            </h2>
+            <form method="POST" action="{{ url_for('web.reset_field_scores') }}" style="display: inline;">
+                <button type="submit" class="btn btn-outline-secondary btn-sm">
+                    <i class="material-icons">restore</i>
+                    Reset to Optimal
+                </button>
+            </form>
+        </div>
+        
+        <form method="POST" action="{{ url_for('web.field_scores') }}">
+            <div class="config-table">
+                <div class="table-header">
+                    <div class="field-column">Field</div>
+                    <div class="fuzzy-column">Fuzzy Matching</div>
+                    <div class="boost-column">Boost Weight</div>
+                    <div class="info-column">Details</div>
+                </div>
+                
+                <!-- First Name -->
+                <div class="table-row">
+                    <div class="field-info">
+                        <i class="material-icons field-icon">person</i>
+                        <div class="field-details">
+                            <strong>First Name</strong>
+                            <span class="field-path">FirstName</span>
+                        </div>
+                    </div>
+                    <div class="fuzzy-input">
+                        <input type="number" name="fuzzy_first_name" 
+                               value="{{ settings.field_scores.fuzzy_max_edits.first_name }}"
+                               min="0" max="2" step="1" required
+                               class="form-control form-control-sm">
+                        <small class="text-muted">max edits</small>
+                    </div>
+                    <div class="boost-input">
+                        <input type="number" name="boost_first_name"
+                               value="{{ settings.field_scores.boost_weights.first_name }}"
+                               min="1" max="10" step="1" required
+                               class="form-control form-control-sm">
+                        <small class="text-muted">weight</small>
+                    </div>
+                    <div class="info-button">
+                        <button type="button" class="btn btn-link btn-sm info-toggle" data-field="first_name">
+                            <i class="material-icons">info</i>
+                        </button>
+                    </div>
+                </div>
+                <div class="info-detail" id="info-first_name" style="display: none;">
+                    <div class="info-content">
+                        <h4>First Name Configuration</h4>
+                        <p><strong>Optimal Settings:</strong> Fuzzy: 2, Boost: 3</p>
+                        <p><strong>Reasoning:</strong> Names can have common variations and nicknames. Allow 2 character differences to catch typos and variations like "Jon" vs "John". Medium boost weight since first names can be common.</p>
+                        <p><strong>Examples:</strong> "John" matches "Jon", "Katherine" matches "Catherine"</p>
+                    </div>
+                </div>
+                
+                <!-- Last Name -->
+                <div class="table-row">
+                    <div class="field-info">
+                        <i class="material-icons field-icon">badge</i>
+                        <div class="field-details">
+                            <strong>Last Name</strong>
+                            <span class="field-path">LastName</span>
+                        </div>
+                    </div>
+                    <div class="fuzzy-input">
+                        <input type="number" name="fuzzy_last_name"
+                               value="{{ settings.field_scores.fuzzy_max_edits.last_name }}"
+                               min="0" max="2" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">max edits</small>
+                    </div>
+                    <div class="boost-input">
+                        <input type="number" name="boost_last_name"
+                               value="{{ settings.field_scores.boost_weights.last_name }}"
+                               min="1" max="10" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">weight</small>
+                    </div>
+                    <div class="info-button">
+                        <button type="button" class="btn btn-link btn-sm info-toggle" data-field="last_name">
+                            <i class="material-icons">info</i>
+                        </button>
+                    </div>
+                </div>
+                <div class="info-detail" id="info-last_name" style="display: none;">
+                    <div class="info-content">
+                        <h4>Last Name Configuration</h4>
+                        <p><strong>Optimal Settings:</strong> Fuzzy: 2, Boost: 3</p>
+                        <p><strong>Reasoning:</strong> Last names are generally more unique than first names but can still have spelling variations. Allow fuzzy matching for common misspellings and variations.</p>
+                        <p><strong>Examples:</strong> "Smith" matches "Smyth", "MacDonald" matches "McDonald"</p>
+                    </div>
+                </div>
+                
+                <!-- Email -->
+                <div class="table-row">
+                    <div class="field-info">
+                        <i class="material-icons field-icon">email</i>
+                        <div class="field-details">
+                            <strong>Email</strong>
+                            <span class="field-path">Email</span>
+                        </div>
+                    </div>
+                    <div class="fuzzy-input">
+                        <input type="number" name="fuzzy_email"
+                               value="{{ settings.field_scores.fuzzy_max_edits.email }}"
+                               min="0" max="2" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">max edits</small>
+                    </div>
+                    <div class="boost-input">
+                        <input type="number" name="boost_email"
+                               value="{{ settings.field_scores.boost_weights.email }}"
+                               min="1" max="10" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">weight</small>
+                    </div>
+                    <div class="info-button">
+                        <button type="button" class="btn btn-link btn-sm info-toggle" data-field="email">
+                            <i class="material-icons">info</i>
+                        </button>
+                    </div>
+                </div>
+                <div class="info-detail" id="info-email" style="display: none;">
+                    <div class="info-content">
+                        <h4>Email Configuration</h4>
+                        <p><strong>Optimal Settings:</strong> Fuzzy: 1, Boost: 5</p>
+                        <p><strong>Reasoning:</strong> Email addresses are unique identifiers and should be given the highest priority. Low fuzzy tolerance since emails should be precise, but allow 1 edit for minor typos.</p>
+                        <p><strong>Examples:</strong> "john@gmail.com" matches "john@gmai.com" (typo tolerance)</p>
+                    </div>
+                </div>
+                
+                <!-- Normalised Phone -->
+                <div class="table-row">
+                    <div class="field-info">
+                        <i class="material-icons field-icon">phone</i>
+                        <div class="field-details">
+                            <strong>Normalised Phone</strong>
+                            <span class="field-path">NormalisedPhone</span>
+                        </div>
+                    </div>
+                    <div class="fuzzy-input">
+                        <input type="number" name="fuzzy_normalised_phone"
+                               value="{{ settings.field_scores.fuzzy_max_edits.normalised_phone }}"
+                               min="0" max="2" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">max edits</small>
+                    </div>
+                    <div class="boost-input">
+                        <input type="number" name="boost_normalised_phone"
+                               value="{{ settings.field_scores.boost_weights.normalised_phone }}"
+                               min="1" max="10" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">weight</small>
+                    </div>
+                    <div class="info-button">
+                        <button type="button" class="btn btn-link btn-sm info-toggle" data-field="normalised_phone">
+                            <i class="material-icons">info</i>
+                        </button>
+                    </div>
+                </div>
+                <div class="info-detail" id="info-normalised_phone" style="display: none;">
+                    <div class="info-content">
+                        <h4>Normalised Phone Configuration</h4>
+                        <p><strong>Optimal Settings:</strong> Fuzzy: 1, Boost: 4</p>
+                        <p><strong>Reasoning:</strong> Phone numbers are strong unique identifiers. Since they're normalized, they should be quite accurate. Low fuzzy tolerance with high boost weight.</p>
+                        <p><strong>Examples:</strong> Normalized landline numbers like "0123456789"</p>
+                    </div>
+                </div>
+                
+                <!-- Normalised Mobile -->
+                <div class="table-row">
+                    <div class="field-info">
+                        <i class="material-icons field-icon">smartphone</i>
+                        <div class="field-details">
+                            <strong>Normalised Mobile</strong>
+                            <span class="field-path">NormalisedMobile</span>
+                        </div>
+                    </div>
+                    <div class="fuzzy-input">
+                        <input type="number" name="fuzzy_normalised_mobile"
+                               value="{{ settings.field_scores.fuzzy_max_edits.normalised_mobile }}"
+                               min="0" max="2" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">max edits</small>
+                    </div>
+                    <div class="boost-input">
+                        <input type="number" name="boost_normalised_mobile"
+                               value="{{ settings.field_scores.boost_weights.normalised_mobile }}"
+                               min="1" max="10" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">weight</small>
+                    </div>
+                    <div class="info-button">
+                        <button type="button" class="btn btn-link btn-sm info-toggle" data-field="normalised_mobile">
+                            <i class="material-icons">info</i>
+                        </button>
+                    </div>
+                </div>
+                <div class="info-detail" id="info-normalised_mobile" style="display: none;">
+                    <div class="info-content">
+                        <h4>Normalised Mobile Configuration</h4>
+                        <p><strong>Optimal Settings:</strong> Fuzzy: 1, Boost: 4</p>
+                        <p><strong>Reasoning:</strong> Mobile numbers are excellent unique identifiers and often more personal/current than landlines. Same high boost weight as phone, low fuzzy tolerance for precision.</p>
+                        <p><strong>Examples:</strong> Normalized mobile numbers like "0712345678"</p>
+                    </div>
+                </div>
+                
+                <!-- Address -->
+                <div class="table-row">
+                    <div class="field-info">
+                        <i class="material-icons field-icon">home</i>
+                        <div class="field-details">
+                            <strong>Address</strong>
+                            <span class="field-path">FormattedPostalAddressDescription</span>
+                        </div>
+                    </div>
+                    <div class="fuzzy-input">
+                        <input type="number" name="fuzzy_address"
+                               value="{{ settings.field_scores.fuzzy_max_edits.address }}"
+                               min="0" max="2" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">max edits</small>
+                    </div>
+                    <div class="boost-input">
+                        <input type="number" name="boost_address"
+                               value="{{ settings.field_scores.boost_weights.address }}"
+                               min="1" max="10" step="1" required class="form-control form-control-sm">
+                        <small class="text-muted">weight</small>
+                    </div>
+                    <div class="info-button">
+                        <button type="button" class="btn btn-link btn-sm info-toggle" data-field="address">
+                            <i class="material-icons">info</i>
+                        </button>
+                    </div>
+                </div>
+                <div class="info-detail" id="info-address" style="display: none;">
+                    <div class="info-content">
+                        <h4>Address Configuration</h4>
+                        <p><strong>Optimal Settings:</strong> Fuzzy: 2, Boost: 2</p>
+                        <p><strong>Reasoning:</strong> Addresses have many format variations and are less reliable for exact matching. Higher fuzzy tolerance for format differences, but lower boost weight since addresses can change or be formatted differently.</p>
+                        <p><strong>Examples:</strong> "123 Main St" matches "123 Main Street"</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="material-icons">save</i>
+                    Save Configuration
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+.field-scores-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.guide-section {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 30px;
+    border: 1px solid #dee2e6;
+}
+
+.config-section {
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 20px;
+    border: 1px solid #dee2e6;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #e9ecef;
+}
+
+.section-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: #495057;
+}
+
+.guide-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+}
+
+.guide-item h3 {
+    color: #495057;
+    margin-bottom: 10px;
+    font-size: 1.1rem;
+}
+
+.guide-item ul {
+    margin: 10px 0;
+    padding-left: 20px;
+}
+
+.guide-item li {
+    margin-bottom: 5px;
+}
+
+.field-priority-order {
+    grid-column: 1 / -1;
+    margin-top: 20px;
+}
+
+.priority-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.priority-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 15px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}
+
+.priority-item.high {
+    background: #d4edda;
+    border-left: 4px solid #28a745;
+}
+
+.priority-item.medium {
+    background: #fff3cd;
+    border-left: 4px solid #ffc107;
+}
+
+.priority-item.low {
+    background: #f8d7da;
+    border-left: 4px solid #dc3545;
+}
+
+.priority-item .rank {
+    font-weight: bold;
+    font-size: 1.1rem;
+}
+
+.config-table {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.table-header {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 80px;
+    background: #f8f9fa;
+    padding: 15px;
+    font-weight: 600;
+    border-bottom: 2px solid #dee2e6;
+    align-items: center;
+}
+
+.table-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 80px;
+    padding: 20px 15px;
+    border-bottom: 1px solid #e9ecef;
+    align-items: center;
+    transition: background-color 0.2s;
+}
+
+.table-row:hover {
+    background-color: #f8f9fa;
+}
+
+.table-row:last-of-type {
+    border-bottom: none;
+}
+
+.field-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.field-icon {
+    color: #6c757d;
+    font-size: 20px;
+}
+
+.field-details {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.field-path {
+    font-size: 0.8rem;
+    color: #6c757d;
+    font-family: 'Monaco', 'Consolas', monospace;
+}
+
+.fuzzy-input, .boost-input {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+
+.fuzzy-input input, .boost-input input {
+    width: 80px;
+    text-align: center;
+}
+
+.info-button {
+    display: flex;
+    justify-content: center;
+}
+
+.info-toggle {
+    color: #6c757d;
+    padding: 4px;
+    border: none;
+    background: none;
+}
+
+.info-toggle:hover {
+    color: #007bff;
+    background: rgba(0, 123, 255, 0.1);
+    border-radius: 4px;
+}
+
+.info-detail {
+    grid-column: 1 / -1;
+    background: #e7f3ff;
+    padding: 15px;
+    border-radius: 6px;
+    border-left: 4px solid #007bff;
+    margin: 0 15px 10px;
+}
+
+.info-content h4 {
+    color: #004085;
+    margin-bottom: 10px;
+}
+
+.info-content p {
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: center;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #dee2e6;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.btn-primary {
+    background: #007bff;
+    border: 1px solid #007bff;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #0056b3;
+    border-color: #0056b3;
+}
+
+.btn-outline-secondary {
+    background: transparent;
+    border: 1px solid #6c757d;
+    color: #6c757d;
+}
+
+.btn-outline-secondary:hover {
+    background: #6c757d;
+    color: white;
+}
+
+.btn-sm {
+    padding: 4px 8px;
+    font-size: 0.875rem;
+}
+
+.btn-link {
+    background: none;
+    border: none;
+    padding: 4px;
+}
+
+@media (max-width: 768px) {
+    .guide-content {
+        grid-template-columns: 1fr;
+    }
+    
+    .table-header,
+    .table-row {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        text-align: center;
+    }
+    
+    .field-info {
+        justify-content: center;
+    }
+    
+    .priority-list {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle info toggle buttons
+    const toggleButtons = document.querySelectorAll('.info-toggle');
+    
+    toggleButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const field = this.getAttribute('data-field');
+            const infoDetail = document.getElementById('info-' + field);
+            
+            // Close all other info details
+            const allInfoDetails = document.querySelectorAll('.info-detail');
+            allInfoDetails.forEach(detail => {
+                if (detail.id !== 'info-' + field) {
+                    detail.style.display = 'none';
+                }
+            });
+            
+            // Toggle current info detail
+            if (infoDetail.style.display === 'none') {
+                infoDetail.style.display = 'block';
+            } else {
+                infoDetail.style.display = 'none';
+            }
+        });
+    });
+    
+    // Form validation
+    const form = document.querySelector('form[action="{{ url_for('web.field_scores') }}"]');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            // Validate all numeric inputs
+            const inputs = form.querySelectorAll('input[type="number"]');
+            let valid = true;
+            
+            inputs.forEach(input => {
+                const value = parseInt(input.value);
+                const min = parseInt(input.min);
+                const max = parseInt(input.max);
+                
+                if (isNaN(value) || value < min || value > max) {
+                    valid = false;
+                    input.style.borderColor = '#dc3545';
+                } else {
+                    input.style.borderColor = '';
+                }
+            });
+            
+            if (!valid) {
+                e.preventDefault();
+                alert('Please check all field values are within the valid ranges.');
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

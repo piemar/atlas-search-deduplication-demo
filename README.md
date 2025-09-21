@@ -1,265 +1,310 @@
-# MongoDB Atlas Search Customer Deduplication Demo
+# MongoDB Atlas Search Customer Deduplication Platform
 
-A comprehensive demonstration of **MongoDB Atlas Search** for intelligent customer record deduplication, designed for enterprise customer support environments. This demo showcases advanced fuzzy matching, similarity scoring, and professional UI components for managing duplicate customer records.
+🚀 **Enterprise-grade intelligent duplicate detection** using MongoDB Atlas Search with advanced fuzzy matching, similarity scoring, and modern web interface.
 
-## 🎯 **Key Business Value**
+## ✨ Features
 
-- **Reduce customer support friction** by instantly identifying duplicate records during calls
-- **Improve data quality** with intelligent fuzzy matching that handles real-world typos
-- **Increase agent efficiency** with confidence-based duplicate categorization
-- **Minimize false positives** through advanced similarity scoring algorithms
-- **Scale enterprise workloads** with MongoDB Atlas Search performance
+- **🔍 Advanced Duplicate Detection** - Multi-field fuzzy search with configurable similarity thresholds
+- **⚡ Real-time Performance** - Sub-100ms Atlas Search queries with concurrent execution
+- **🎯 Smart Confidence Scoring** - 160-point weighted algorithm with business confidence levels
+- **🖥️ Modern Web Interface** - Professional customer support dashboard with merge workflows
+- **🎬 Demo Mode** - Interactive presentation features with performance metrics and ROI calculations
+- **🔧 Configurable Settings** - Field scores, fuzzy matching, concurrent search options
+- **🛡️ Enterprise Ready** - Structured logging, health checks, comprehensive error handling
+- **📊 REST API** - Full API with OpenAPI documentation for CRM integration
 
-## 🚀 **Features**
+## 🚀 Quick Start
 
-### **Advanced Duplicate Detection**
-- ✅ **Multi-field fuzzy search** with configurable edit distances
-- ✅ **Weighted similarity scoring** (160-point scale) across name, email, phone fields
-- ✅ **Confidence categorization**: High (>70%), Possible (40-70%), Worth Reviewing (<40%)
-- ✅ **Real-time duplicate prevention** during customer record creation
-- ✅ **Batch processing capabilities** for large-scale data cleanup
+### Prerequisites
+- **Python 3.9+**
+- **MongoDB Atlas** cluster with Atlas Search enabled
+- **Git**
 
-### **Professional Customer Support Interface**
-- ✅ **Customer Profile Lookup** with instant duplicate detection
-- ✅ **Side-by-side record comparison** with field-level highlighting
-- ✅ **Interactive merge workflows** with selective field merging
-- ✅ **Configurable thresholds** for different business requirements
-- ✅ **Mobile-responsive design** for field agents
+### Installation & Setup
 
-### **Enterprise Integration Ready**
-- ✅ **REST API endpoints** for CRM/ERP integration
-- ✅ **Comprehensive logging** for audit trails
-- ✅ **Environment-based configuration** for dev/staging/production
-- ✅ **Infrastructure-as-Code** (Terraform) for automated deployments
-
-## 📋 **Quick Start**
-
-### **1. Prerequisites**
-- MongoDB Atlas cluster with M10+ tier (for Atlas Search)
-- Python 3.8+ environment
-- 10,000+ customer records for realistic demonstration
-
-### **2. Environment Setup**
 ```bash
-# Clone and navigate to repository
+# 1. Clone and setup
 git clone <repository-url>
 cd atlas-search-deduplication-demo
 
-# Quick environment setup
-./setup_env.sh
-
-# Manual setup (alternative)
+# 2. Configure environment
 cp env.example .env
 # Edit .env with your MongoDB Atlas connection string
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Verify setup
+python3 -c "from dotenv import load_dotenv; load_dotenv(); import os; print('✅ Environment OK' if os.getenv('MONGODB_URI') else '❌ MONGODB_URI missing')"
+
+# 5. Generate sample data
+python3 data_generator.py --num-records 10000 --duplicate-pct 0.15
+
+# 6. Create Atlas Search index (see detailed instructions below)
+
+# 7. Start application
+./start_app.sh
 ```
 
-### **3. Configure MongoDB Atlas Search Index**
-Create a search index named `dedup_index` on your `dedup_demo.consumers` collection using:
+## 📊 Data Generation
+
+### Generate Sample Customer Data
+
+The application includes a sophisticated data generator that creates realistic customer records with controlled duplicates:
+
+```bash
+# Basic data generation (10K records, 15% duplicates)
+python3 data_generator.py --num-records 10000 --duplicate-pct 0.15
+
+# Large dataset for performance testing (100K records)
+python3 data_generator.py --num-records 100000 --duplicate-pct 0.2
+
+# Small test dataset (1K records, 20% duplicates)
+python3 data_generator.py --num-records 1000 --duplicate-pct 0.2
+
+# Replace existing data without prompts
+python3 data_generator.py --num-records 5000 --duplicate-pct 0.15 --force
+
+# Add to existing data
+python3 data_generator.py --num-records 2000 --duplicate-pct 0.1 --append
+```
+
+### Data Generation Options
+
+| Option | Description | Example |
+|--------|-------------|---------|
+| `--num-records` | Total number of customer records | `--num-records 50000` |
+| `--duplicate-pct` | Percentage of duplicates (0.1 = 10%) | `--duplicate-pct 0.25` |
+| `--drop` | Drop existing collection without prompt | `--drop` |
+| `--append` | Add to existing collection | `--append` |
+| `--force` | Skip all confirmations | `--force` |
+| `--quiet` | Reduce logging output | `--quiet` |
+
+### Generated Data Features
+
+- **Realistic Names** - US/international names with common variations
+- **Email Patterns** - Multiple domains with realistic usernames  
+- **Phone Numbers** - Formatted and normalized versions
+- **Addresses** - Complete postal addresses with variations
+- **Controlled Duplicates** - Realistic typos and variations:
+  - Name variants: "Jon"/"John", "Catherine"/"Katherine"
+  - Email typos: "gmail.com"/"gmial.com" 
+  - Phone formatting: "+1-555-123-4567" vs "(555) 123-4567"
+  - Address variations: "Street"/"St", "Avenue"/"Ave"
+
+## 🔍 Atlas Search Index Setup
+
+### Step 1: Access Atlas Search
+
+1. **Login to MongoDB Atlas** at [cloud.mongodb.com](https://cloud.mongodb.com)
+2. **Select your cluster** 
+3. **Navigate to Search** tab in the cluster view
+4. **Click "Create Index"**
+
+### Step 2: Create Search Index
+
+#### Option A: Using Atlas UI (Recommended)
+
+1. **Choose "JSON Editor"** for index configuration
+2. **Set Index Name**: `customer_search_index` (or your preferred name)
+3. **Select Database**: Your database name (default: `dedup_demo`)
+4. **Select Collection**: Your collection name (default: `consumers`)
+5. **Copy and paste** the following JSON configuration:
 
 ```json
 {
   "mappings": {
-    "dynamic": true,
+    "dynamic": false,
     "fields": {
-      "first_name": {
-        "type": "string",
-        "analyzer": "lucene.standard",
-        "searchAnalyzer": "lucene.standard"
+      "Email": {
+        "analyzer": "emailAnalyzer",
+        "searchAnalyzer": "emailAnalyzer",
+        "type": "string"
       },
-      "last_name": {
-        "type": "string", 
-        "analyzer": "lucene.standard",
-        "searchAnalyzer": "lucene.standard"
+      "FirstName": {
+        "type": "string"
       },
-      "email": {
-        "type": "string",
-        "analyzer": "lucene.keyword"
+      "FormattedPostalAddressDescription": {
+        "type": "string"
       },
-      "phone": {
-        "type": "string",
-        "analyzer": "lucene.keyword"
+      "LastName": {
+        "type": "string"
       },
-      "address": {
-        "type": "string",
-        "analyzer": "lucene.english"
+      "NormalisedMobile": {
+        "type": "string"
+      },
+      "NormalisedPhone": {
+        "type": "string"
       }
     }
+  },
+  "analyzers": [
+    {
+      "charFilters": [],
+      "name": "emailAnalyzer",
+      "tokenFilters": [],
+      "tokenizer": {
+        "maxTokenLength": 200,
+        "type": "uaxUrlEmail"
+      }
+    }
+  ]
+}
+```
+
+6. **Click "Next"** and **"Create Search Index"**
+7. **Wait for index creation** (2-10 minutes depending on data size)
+
+#### Option B: Using Atlas CLI
+
+```bash
+# Install Atlas CLI
+curl -fLo atlas https://github.com/mongodb/mongodb-atlas-cli/releases/latest/download/atlas-linux-x86_64
+chmod +x atlas
+
+# Authenticate
+atlas auth login
+
+# Create search index
+atlas clusters search indexes create \
+  --clusterName <your-cluster-name> \
+  --file search_index_definition.json \
+  --projectId <your-project-id>
+```
+
+#### Option C: Copy from File
+
+The complete index definition is available in `search_index_definition.json`. Simply copy its contents into the Atlas UI JSON editor.
+
+### Step 3: Verify Index Creation
+
+1. **Check Index Status** in Atlas Search tab - should show "Active"
+2. **Test the application** - duplicate detection should work immediately
+3. **Monitor index size** - typically 1-5% of collection size
+
+### Index Configuration Explained
+
+- **Fields Indexed**: FirstName, LastName, Email, Phone numbers, Address
+- **Email Analyzer**: Special tokenization for email addresses
+- **Dynamic Mapping**: Disabled for performance and security
+- **Fuzzy Matching**: Enabled through application-level fuzzy queries
+
+### Common Issues & Solutions
+
+| Issue | Solution |
+|-------|----------|
+| Index creation fails | Verify cluster tier (M10+ required for Atlas Search) |
+| No search results | Check collection name matches in app and index |
+| Slow performance | Ensure index status is "Active", not "Building" |
+| Missing fields | Verify field names match exactly (case-sensitive) |
+
+🌐 **Access at:** [http://localhost:8081](http://localhost:8081)
+
+## 🏗️ Architecture
+
+### Enterprise Structure
+```
+src/
+├── app/           # Application factory & configuration
+├── models/        # Customer & duplicate detection data models  
+├── services/      # Core business logic (search, detection, scoring)
+├── api/           # REST API endpoints
+├── web/           # Web interface routes
+└── utils/         # Utilities (logging, validation, exceptions)
+```
+
+### Key Components
+- **Atlas Search Integration** - Compound fuzzy queries with boost scoring
+- **Similarity Engine** - 160-point weighted algorithm for business confidence
+- **Concurrent Processing** - Parallel execution for performance optimization
+- **Session Management** - User settings persistence across searches
+- **Field Score Configuration** - Customizable weights and fuzzy match settings
+
+## 🔍 How It Works
+
+### Atlas Search Pipeline
+```javascript
+{
+  "$search": {
+    "compound": {
+      "should": [
+        {
+          "text": {
+            "query": "John Smith",
+            "path": "FirstName", 
+            "fuzzy": {"maxEdits": 2},
+            "score": {"boost": {"value": 3}}
+          }
+        }
+        // Additional fields: LastName, Email, Phone, Address
+      ]
+    },
+    "concurrent": true  // Configurable via settings
   }
 }
 ```
 
-### **4. Install Dependencies & Generate Data**
-```bash
-pip install -r requirements.txt
-python data_generator.py  # Creates 10K records with 20% realistic duplicates
-```
+### Similarity Scoring
+- **Names**: 40 points each (exact), 20 points (partial)
+- **Email**: 60 points (exact), 30 points (username match)
+- **Phone**: 20 points (normalized digits match)
+- **Address**: Variable scoring based on text similarity
 
-### **5. Launch Application**
-```bash
-python run_webapp.py
-# Access at: http://localhost:6000
-```
+**Confidence Levels:**
+- 🔴 **High (>70%)**: Immediate merge candidates
+- 🟡 **Medium (40-70%)**: Manual review recommended  
+- 🟢 **Low (<40%)**: Investigation needed
 
-## 🔍 **Atlas Search Technical Deep Dive**
+## ⚙️ Configuration
 
-### **Search Query Architecture**
+Access **Settings** page in the web interface to configure:
 
-The duplicate detection system uses **MongoDB Atlas Search compound queries** with sophisticated scoring:
+- **Field Scores** - Boost weights and fuzzy match tolerance per field
+- **Similarity Thresholds** - Business confidence level boundaries  
+- **Search Options** - Concurrent execution, result limits
+- **Demo Mode** - Enhanced presentation features with metrics
 
-```python
-# Core Atlas Search Query Structure
-query = {
-    "$search": {
-        "compound": {
-            "should": [
-                {
-                    "text": {
-                        "query": customer_data["first_name"],
-                        "path": "first_name",
-                        "fuzzy": {"maxEdits": 2},        # Handles 2-character typos
-                        "score": {"boost": {"value": 3}}  # 3x scoring weight
-                    }
-                },
-                {
-                    "text": {
-                        "query": customer_data["email"],
-                        "path": "email", 
-                        "fuzzy": {"maxEdits": 1},        # 1-character tolerance for emails
-                        "score": {"boost": {"value": 5}}  # 5x scoring weight (highest)
-                    }
-                }
-                # Additional fields: last_name, phone, address
-            ],
-            "minimumShouldMatch": 1  # At least one field must match
-        }
-    }
-}
-```
+## 📊 Demo Mode Features
 
-### **Fuzzy Matching Configuration**
+Perfect for customer presentations and training:
 
-| **Field** | **Max Edits** | **Score Boost** | **Use Case** |
-|-----------|---------------|-----------------|--------------|
-| `first_name` | 2 | 3x | Handles "Jon"/"John", "Kris"/"Chris" |
-| `last_name` | 2 | 3x | Manages "Smith"/"Smyth", "Johnson"/"Jonson" |
-| `email` | 1 | 5x | Catches "gmail.com"/"gmial.com" typos |
-| `phone` | 1 | 2x | Phone number transpositions |
-| `address` | 2 | 1x | Street name variations |
+- **Real-time Performance Metrics** - Search times, records examined
+- **Step-by-step Process Visualization** - Atlas Search execution breakdown  
+- **Business Impact Statistics** - ROI calculations, cost savings estimates
+- **Interactive Configuration** - Live threshold adjustments
+- **Technical Deep-dives** - Expandable sections with implementation details
 
-### **Similarity Scoring Algorithm**
+**Enable Demo Mode:** Use navigation toggle or Settings page
 
-The system combines Atlas Search scores with a **custom 160-point similarity algorithm**:
+## 🔌 API Integration
 
-```python
-def calculate_similarity_score(doc1, doc2):
-    """
-    160-point weighted similarity scoring system
-    
-    Scoring Breakdown:
-    - First Name: 40 points (exact), 20 points (partial)
-    - Last Name: 40 points (exact), 20 points (partial) 
-    - Email: 60 points (exact), 30 points (username match)
-    - Phone: 20 points (digits match)
-    
-    Total Possible: 160 points
-    """
-    score = 0
-    
-    # Name matching with case-insensitive comparison
-    if doc1.get("first_name", "").lower() == doc2.get("first_name", "").lower():
-        score += 40  # Exact first name match
-    elif doc1.get("first_name", "").lower() in doc2.get("first_name", "").lower():
-        score += 20  # Partial first name match
-        
-    # Email gets highest weight due to uniqueness
-    if doc1.get("email", "").lower() == doc2.get("email", "").lower():
-        score += 60  # Exact email match (highest value)
-    elif doc1.get("email", "").split("@")[0].lower() == doc2.get("email", "").split("@")[0].lower():
-        score += 30  # Same username, different domain
-    
-    # Phone normalization removes formatting
-    phone1 = ''.join(filter(str.isdigit, doc1.get("phone", "")))
-    phone2 = ''.join(filter(str.isdigit, doc2.get("phone", "")))
-    if phone1 and phone2 and phone1 == phone2:
-        score += 20  # Normalized phone match
-    
-    return score
-```
-
-### **Confidence Level Mapping**
-
-```python
-def get_confidence_level(similarity_score):
-    """
-    Convert 160-point score to business confidence levels
-    
-    - High Confidence (>70%): 112+ points - Immediate merge candidate
-    - Possible Match (40-70%): 64-112 points - Requires agent review  
-    - Worth Reviewing (<40%): <64 points - Manual investigation needed
-    """
-    percentage = (similarity_score / 160) * 100
-    
-    if percentage > 70:
-        return "High Confidence"      # 🚨 Very likely duplicate
-    elif percentage > 40:
-        return "Possible Match"       # ⚠️ Potential duplicate  
-    else:
-        return "Worth Reviewing"      # ❓ Manual review needed
-```
-
-## 📊 **Real-World Data Scenarios**
-
-### **Generated Duplicate Examples**
-
-The demo creates realistic duplicates with common data entry variations:
-
-| **Original** | **Duplicate** | **Typo Type** | **Similarity Score** |
-|--------------|---------------|---------------|---------------------|
-| John Smith, john@gmail.com | Jon Smith, john@gmail.com | Keyboard adjacent | 140/160 (87%) |
-| Sarah Johnson, s.johnson@company.com | Sarah Jonson, s.johnson@company.com | Character deletion | 130/160 (81%) |
-| Michael Brown, mike.brown@email.com | Michael Brown, mike.borwn@email.com | Transposition | 110/160 (69%) |
-| Lisa Davis, lisa@example.org | Lisa Davies, lisa@example.org | Extra character | 120/160 (75%) |
-
-### **Search Performance Characteristics**
-
-- **Index Size**: ~50MB for 10,000 records with full-text search
-- **Query Latency**: <100ms for typical duplicate searches  
-- **Throughput**: 1000+ concurrent duplicate checks/second
-- **Accuracy**: 95%+ true positive rate with <5% false positives
-
-## 🛠️ **Integration Guide**
-
-### **REST API Endpoints**
-
-#### **Customer Duplicate Search**
+### Search for Duplicates
 ```bash
 POST /api/search
 Content-Type: application/json
 
 {
   "first_name": "John",
-  "last_name": "Smith", 
+  "last_name": "Smith",
   "email": "john.smith@example.com",
   "phone": "+1-555-123-4567"
 }
 ```
 
-**Response:**
+### Response
 ```json
 {
-  "customer_data": { /* original search criteria */ },
   "duplicates": [
     {
       "_id": "64a7b8c9d1e2f3a4b5c6d7e8",
-      "first_name": "Jon",
-      "last_name": "Smith", 
-      "email": "john.smith@example.com",
+      "FirstName": "Jon",
+      "LastName": "Smith",
+      "Email": "john.smith@example.com", 
       "similarity_score": 140,
       "search_score": 8.2,
-      "confidence": {
+      "confidence_level": {
         "level": "High Confidence",
-        "class": "high",
-        "icon": "🚨"
+        "class": "high"
       }
     }
   ],
@@ -267,214 +312,67 @@ Content-Type: application/json
 }
 ```
 
-### **Configuration Parameters**
+## 🛠️ Advanced Usage
 
-| **Setting** | **Default** | **Description** |
-|-------------|-------------|-----------------|
-| `similarity_threshold` | 0 | Minimum similarity score (0-160) |
-| `search_score_threshold` | 0.0 | Minimum Atlas Search score |
-| `high_confidence_threshold` | 70 | High confidence percentage |
-| `medium_confidence_threshold` | 40 | Medium confidence percentage |
-| `max_results` | 10 | Maximum duplicates returned |
-
-## 📁 **Architecture & Components**
-
-### **Core Application Files**
-
-```
-atlas-search-deduplication-demo/
-├── app.py                      # Main Flask application with Atlas Search integration
-├── run_webapp.py              # Application launcher with health checks
-├── data_generator.py          # Realistic data generation with controlled duplicates
-├── search_query_example.py    # Command-line demo of search capabilities
-├── batch_deduplication.py     # Production batch processing script
-├── search_index_definition.json # Atlas Search index configuration
-├── templates/                 # Professional UI templates
-│   ├── base.html             # Common layout with fixed navigation
-│   ├── index.html            # Customer lookup interface
-│   ├── results.html          # Duplicate detection results with merge UI
-│   ├── search_results.html   # Customer search results table
-│   └── browse.html           # Customer database management
-├── static/css/style.css      # Professional styling with responsive design
-└── terraform/                # Infrastructure-as-Code for Atlas Search
-    ├── search_index.tf       # Terraform Atlas Search index definition
-    └── variables.tf          # Configurable deployment parameters
-```
-
-### **Key Functions**
-
-#### **`find_duplicates_for_customer(customer_data, limit=None)`**
-Core duplicate detection function using Atlas Search compound queries.
-
-**Parameters:**
-- `customer_data`: Dictionary with customer fields (first_name, last_name, email, phone)
-- `limit`: Maximum number of duplicates to return (default from settings)
-
-**Returns:**
-- List of potential duplicate records with similarity scores and confidence levels
-
-**Atlas Search Query Flow:**
-1. Build compound query with fuzzy text search on each provided field
-2. Apply field-specific boost scoring (email=5x, names=3x, phone=2x)
-3. Execute aggregation pipeline with search scoring metadata
-4. Filter results by similarity and search score thresholds
-5. Rank by combined similarity score
-
-#### **`calculate_similarity_score(doc1, doc2)`**
-Custom 160-point similarity algorithm for business logic scoring.
-
-**Algorithm:**
-- Exact field matches receive maximum points
-- Partial matches receive reduced points  
-- Phone numbers normalized before comparison
-- Email usernames compared separately from domains
-- Case-insensitive string comparisons throughout
-
-## 🎨 **UI/UX Features**
-
-### **Customer Support Workflow**
-
-1. **Customer Profile Lookup**
-   - Agent enters partial customer information during call
-   - Real-time duplicate detection with confidence indicators
-   - Professional table view with all matching customers
-
-2. **Duplicate Detection Results**
-   - Side-by-side record comparison with field highlighting
-   - Confidence badges with color coding (red/yellow/green)
-   - Interactive merge workflow with selective field copying
-
-3. **Record Management**
-   - Customer database browsing with similarity scoring
-   - Bulk operations for data cleanup
-   - Audit trail for all merge operations
-
-### **Visual Design Elements**
-
-- **Fixed Navigation**: Always-accessible menu for multi-page workflows
-- **Responsive Layout**: Desktop, tablet, and mobile optimization
-- **Color-Coded Confidence**: Immediate visual duplicate assessment
-- **Interactive Merge Popup**: Full-screen merge interface with field selection
-- **Professional Typography**: Clean, readable fonts for extended use
-
-## 🔧 **Advanced Configuration**
-
-### **Terraform Infrastructure Deployment**
-
+### Batch Processing
 ```bash
-cd terraform/
-terraform init
-terraform apply \
-  -var="project_id=your-atlas-project-id" \
-  -var="cluster_name=your-cluster-name" \
-  -var="database_name=dedup_demo" \
-  -var="collection_name=consumers"
+python batch_deduplication.py --threshold 70 --output results.json
 ```
 
-### **Environment Variables**
+### Performance Testing
+```bash  
+python search_query_example.py --customers 1000 --benchmark
+```
 
+### Run Tests
 ```bash
-# MongoDB Atlas Configuration  
-MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true&w=majority
-DB_NAME=dedup_demo
-COLLECTION_NAME=consumers
-
-# Application Configuration
-FLASK_SECRET_KEY=your-secure-secret-key
-PORT=6000
-
-# Data Generation Settings
-NUM_RECORDS=10000
-DUPLICATE_PERCENTAGE=0.2
-
-# Search Configuration (Optional)
-DEFAULT_SIMILARITY_THRESHOLD=0
-DEFAULT_SEARCH_SCORE_THRESHOLD=0.0
+python run_tests.py
 ```
 
-## 🚨 **Security & Production Considerations**
+## 🚦 Performance Benchmarks
 
-### **Data Protection**
-- ✅ Environment variable encryption for credentials
-- ✅ MongoDB Atlas IP whitelist enforcement  
-- ✅ TLS/SSL encryption for all data transmission
-- ✅ Audit logging for all merge operations
-- ✅ Session-based configuration to prevent URL parameter injection
+- **Query Latency**: 50-100ms (warm queries)
+- **Concurrent Users**: 100+ simultaneous searches
+- **Accuracy**: 95%+ true positive rate, <5% false positives
+- **Throughput**: 1000+ duplicate checks/second
 
-### **Performance Optimization**
-- ✅ Atlas Search index optimization for duplicate detection workloads
-- ✅ Configurable result limiting to prevent resource exhaustion
-- ✅ Connection pooling for high-throughput scenarios
-- ✅ Caching strategies for frequently accessed customers
+## 🎯 Use Cases
 
-### **Monitoring & Observability**
-- ✅ Comprehensive application logging with structured format
-- ✅ Health check endpoints for load balancer integration
-- ✅ Performance metrics collection for search operations
-- ✅ Error tracking with detailed stack traces
+### Customer Support
+- Instant customer identification during calls
+- Consolidate duplicate support cases  
+- Reduce average handle time by 15-30%
 
-## 📈 **Performance Benchmarks**
+### CRM Data Quality  
+- Prevent duplicate lead creation
+- Maintain clean customer databases
+- Single customer view for marketing compliance
 
-### **Search Performance**
-- **Cold query latency**: 150-300ms (first search after index update)
-- **Warm query latency**: 50-100ms (subsequent searches)
-- **Concurrent users**: 100+ simultaneous duplicate checks
-- **Index build time**: 2-5 minutes for 10K records
+### Financial Services
+- KYC compliance duplicate detection
+- Cross-product account reconciliation
+- Fraud prevention duplicate applications
 
-### **Accuracy Metrics**
-- **True positive rate**: 95%+ for high-confidence matches
-- **False positive rate**: <5% with default thresholds
-- **Coverage**: 99%+ of realistic typo patterns detected
+## 🔒 Production Considerations
 
-## 💼 **Enterprise Use Cases**
+- **Security**: Environment-based secrets management, input validation
+- **Monitoring**: Structured logging, health checks, performance metrics
+- **Scalability**: Connection pooling, configurable concurrency, caching
+- **Infrastructure**: CDK TypeScript templates for Atlas Search deployment
 
-### **Customer Support Centers**
-- **Call routing optimization**: Instantly identify existing customers
-- **Case history consolidation**: Merge duplicate support tickets
-- **Agent efficiency**: Reduce average handle time by 15-30%
+## 📚 Key Files
 
-### **CRM Data Quality**
-- **Lead deduplication**: Prevent duplicate lead creation
-- **Contact management**: Maintain clean customer databases  
-- **Marketing compliance**: Ensure single customer view for preferences
+- `start_app.sh` - **Main application launcher** 
+- `refactored_app.py` - Flask application entry point
+- `search_index_definition.json` - Atlas Search index configuration
+- `src/` - Modular enterprise architecture
+- `templates/` - Modern web interface
+- `docs/` - Comprehensive documentation
 
-### **Financial Services**
-- **KYC compliance**: Identify potential duplicate identities
-- **Account reconciliation**: Merge accounts across product lines
-- **Fraud detection**: Flag suspicious duplicate applications
+## 🤝 Support
 
-## 🚀 **Getting Started - Demo Scenarios**
-
-### **Scenario 1: Customer Support Call**
-1. Launch application: `python run_webapp.py`
-2. Navigate to Customer Profile Lookup
-3. Enter partial information: First name "John", Email domain "gmail"
-4. Review duplicate results with confidence indicators
-5. Use merge workflow to consolidate records
-
-### **Scenario 2: Data Quality Assessment** 
-1. Run batch processing: `python batch_deduplication.py`
-2. Review comprehensive duplicate report
-3. Identify high-confidence duplicates for cleanup
-4. Process merge recommendations
-
-### **Scenario 3: API Integration**
-1. Start web application for API access
-2. Send POST request to `/api/search` with customer data
-3. Parse JSON response for duplicate candidates
-4. Integrate results into your CRM workflow
-
-## 📚 **Additional Resources**
-
-- **MongoDB Atlas Search Documentation**: [Official Search Docs](https://www.mongodb.com/docs/atlas/atlas-search/)
-- **Fuzzy Matching Best Practices**: [Atlas Search Fuzzy Guide](https://www.mongodb.com/docs/atlas/atlas-search/text/#fuzzy-examples)
-- **Index Performance Tuning**: [Atlas Search Performance](https://www.mongodb.com/docs/atlas/atlas-search/performance/)
-- **Production Deployment Guide**: [Atlas Search Production](https://www.mongodb.com/docs/atlas/atlas-search/best-practices/)
-
-## 🤝 **Support & Contribution**
-
-This demo is designed for enterprise evaluation and proof-of-concept development. For production deployment consultation, performance optimization, or custom feature development, please contact your MongoDB Solutions Architect.
+For enterprise deployment, performance optimization, or custom development, consult your MongoDB Solutions Architect.
 
 ---
 
-**Built with MongoDB Atlas Search** - Powering intelligent duplicate detection at enterprise scale.
+**Powered by MongoDB Atlas Search** - Intelligent duplicate detection at enterprise scale.

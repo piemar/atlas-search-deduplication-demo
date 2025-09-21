@@ -2,181 +2,542 @@
 
 {% block title %}Browse Consumers - Duplicate Detection System{% endblock %}
 
+{% block page_title %}Duplicate Management{% endblock %}
+
 {% block content %}
 <div class="page-header">
-    <h1>Manage duplicates</h1>
-    <p class="subtitle">View and filter all customers by duplicate status. Click any record to search for duplicates.</p>
+    <h1 class="page-title">Manage Duplicates</h1>
+    <p class="page-subtitle">View and filter all customers by duplicate status. Click any record to search for duplicates.</p>
 </div>
 
-<div class="browse-controls">
-    <form method="GET" class="filter-form">
-        <div class="filter-section">
-            <div class="filter-group">
-                <label for="filter">Filter by Type:</label>
-                <select name="filter" id="filter" class="filter-select">
-                    <option value="all" {% if current_filter == 'all' %}selected{% endif %}>All Records</option>
-                    <option value="original" {% if current_filter == 'original' %}selected{% endif %}>Original Records</option>
-                    <option value="duplicate" {% if current_filter == 'duplicate' %}selected{% endif %}>Known Duplicates</option>
-                </select>
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">Filter Options</h2>
+        <p class="card-subtitle">Filter customer records by type, search criteria, and pagination</p>
+    </div>
+    <div class="card-content">
+        <form method="GET">
+            <div class="grid-3">
+                <div class="form-field">
+                    <label class="form-label" for="filter">
+                        <span class="material-icons" style="font-size: 16px;">filter_list</span>
+                        Filter by Type
+                    </label>
+                    <select name="filter" id="filter" class="form-select">
+                        <option value="all" {% if current_filter == 'all' %}selected{% endif %}>All Records</option>
+                        <option value="original" {% if current_filter == 'original' %}selected{% endif %}>Original Records</option>
+                        <option value="duplicate" {% if current_filter == 'duplicate' %}selected{% endif %}>Known Duplicates</option>
+                    </select>
+                </div>
+                
+                <div class="form-field">
+                    <label class="form-label" for="search">
+                        <span class="material-icons" style="font-size: 16px;">search</span>
+                        Search Records
+                    </label>
+                    <input type="text" name="search" id="search" value="{{ search_term }}" 
+                           placeholder="Search name, email, or phone..." class="form-input">
+                </div>
+                
+                <div class="form-field">
+                    <label class="form-label" for="per_page">
+                        <span class="material-icons" style="font-size: 16px;">view_list</span>
+                        Records per page
+                    </label>
+                    <select name="per_page" id="per_page" class="form-select">
+                        <option value="20" {% if pagination.per_page == 20 %}selected{% endif %}>20</option>
+                        <option value="50" {% if pagination.per_page == 50 %}selected{% endif %}>50</option>
+                        <option value="100" {% if pagination.per_page == 100 %}selected{% endif %}>100</option>
+                    </select>
+                </div>
+                
             </div>
             
-            <div class="filter-group">
-                <label for="search">Search Records:</label>
-                <input type="text" name="search" id="search" value="{{ search_term }}" 
-                       placeholder="Search name, email, or phone..." class="filter-input">
+            <div class="card-actions">
+                <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-outlined">
+                    <span class="material-icons">clear</span>
+                    Clear All
+                </a>
+                <button type="submit" class="btn btn-contained">
+                    <span class="material-icons">filter_list</span>
+                    Apply Filters
+                </button>
             </div>
-            
-            <div class="filter-group">
-                <label for="per_page">Records per page:</label>
-                <select name="per_page" id="per_page" class="filter-select">
-                    <option value="20" {% if pagination.per_page == 20 %}selected{% endif %}>20</option>
-                    <option value="50" {% if pagination.per_page == 50 %}selected{% endif %}>50</option>
-                    <option value="100" {% if pagination.per_page == 100 %}selected{% endif %}>100</option>
-                </select>
-            </div>
-            
-            <button type="submit" class="btn btn-primary">Apply Filters</button>
-            <a href="{{ url_for('browse_consumers') }}" class="btn btn-secondary">Clear All</a>
+        </form>
+    </div>
+</div>
+
+<div class="metrics-grid">
+    <div class="metric-card">
+        <div class="metric-icon primary">
+            <span class="material-icons">storage</span>
         </div>
-    </form>
-</div>
-
-<div class="stats-summary">
-    <div class="stat-card">
-        <div class="stat-number">{{ "{:,}".format(stats.total_records) }}</div>
-        <div class="stat-label">Total Records</div>
+        <div class="metric-content">
+            <div class="metric-label">Total Records</div>
+            <div class="metric-value">{{ "{:,}".format(stats.total_records or 0) }}</div>
+        </div>
     </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ "{:,}".format(stats.original_records) }}</div>
-        <div class="stat-label">Original Records</div>
+    <div class="metric-card">
+        <div class="metric-icon success">
+            <span class="material-icons">verified</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Original Records</div>
+            <div class="metric-value">{{ "{:,}".format(stats.original_records or 0) }}</div>
+        </div>
     </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ "{:,}".format(stats.duplicate_records) }}</div>
-        <div class="stat-label">Known Duplicates</div>
+    <div class="metric-card">
+        <div class="metric-icon warning">
+            <span class="material-icons">content_copy</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Known Duplicates</div>
+            <div class="metric-value">{{ "{:,}".format(stats.duplicate_records or 0) }}</div>
+        </div>
     </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ "{:,}".format(stats.filtered_records) }}</div>
-        <div class="stat-label">Filtered Results</div>
+    <div class="metric-card">
+        <div class="metric-icon primary">
+            <span class="material-icons">filter_list</span>
+        </div>
+        <div class="metric-content">
+            <div class="metric-label">Filtered Results</div>
+            <div class="metric-value">{{ "{:,}".format(stats.filtered_records or 0) }}</div>
+        </div>
     </div>
 </div>
 
 {% if consumers %}
-<div class="consumers-table-container">
-    <table class="consumers-table">
-        <thead>
-            <tr>
-                <th>Type</th>
-                <th>First Name</th>
-                <th>Last Name</th>
-                <th>Email</th>
-                <th>Phone</th>
-                <th>Similarity Score</th>
-                <th>Search Score</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for consumer in consumers %}
-            <tr class="consumer-row" data-consumer-id="{{ consumer._id }}">
-                <td>
-                    <span class="record-type record-type-{{ consumer.record_type }}">
-                        {% if consumer.record_type == 'duplicate' %}
-                            🔍 Duplicate
-                        {% else %}
-                            ✨ Original
-                        {% endif %}
-                    </span>
-                </td>
-                <td class="consumer-first-name">
-                    {{ consumer.first_name or 'N/A' }}
-                </td>
-                <td class="consumer-last-name">
-                    {{ consumer.last_name or 'N/A' }}
-                </td>
-                <td class="consumer-email">{{ consumer.email }}</td>
-                <td class="consumer-phone">{{ consumer.phone }}</td>
-                <td class="score-cell">
-                    {% if consumer.max_similarity_score > 0 %}
-                        <div class="score-badge score-{{ 'high' if consumer.max_similarity_score > 70 else ('medium' if consumer.max_similarity_score > 40 else 'low') }}">
-                            {{ consumer.max_similarity_score }}%
-                        </div>
-                    {% else %}
-                        <span class="no-score">-</span>
-                    {% endif %}
-                </td>
-                <td class="score-cell">
-                    {% if consumer.max_search_score > 0 %}
-                        <div class="search-score-badge">
-                            {{ "%.2f"|format(consumer.max_search_score) }}
-                        </div>
-                    {% else %}
-                        <span class="no-score">-</span>
-                    {% endif %}
-                </td>
-
-                <td class="consumer-actions">
-                    <div class="customer-actions">
-                        <a href="{{ url_for('search_consumer_by_id', consumer_id=consumer._id) }}" 
-                           class="btn btn-small btn-primary" title="Look up customer profile">
-                            👤 Lookup
-                        </a>
-                        <a href="{{ url_for('update_customer', consumer_id=consumer._id) }}" 
-                           class="btn btn-small btn-outline" title="Update customer information">
-                            ✏️ Update
-                        </a>
-                    </div>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<!-- Pagination -->
-{% if pagination.total_pages > 1 %}
-<div class="pagination">
-    <div class="pagination-info">
-        Showing {{ ((pagination.page - 1) * pagination.per_page + 1) }} - 
-        {{ (pagination.page * pagination.per_page) if pagination.page * pagination.per_page <= pagination.total_records else pagination.total_records }} 
-        of {{ "{:,}".format(pagination.total_records) }} records
+<!-- Split Pane Container -->
+<div class="split-container" id="splitContainer">
+    <!-- Left Pane: Results Table -->
+    <div class="split-pane left-pane" id="leftPane">
+        <div class="pane-header">
+            <h3 style="margin: 0; font-size: 16px; font-weight: 600;">
+                <span class="material-icons" style="vertical-align: text-bottom; margin-right: 8px;">table_view</span>
+                Search Results
+            </h3>
+                <button onclick="toggleExplainPane()" class="btn btn-text btn-small" id="toggleExplainBtn">
+                    <span class="material-icons">analytics</span>
+                    Hide Plan
+                </button>
+        </div>
+        
+        <div class="data-table" style="height: calc(100% - 50px); overflow-y: auto;">
+            <table>
+                <thead style="position: sticky; top: 0; background: var(--surface); z-index: 1;">
+                    <tr>
+                        <th>Type</th>
+                        <th>First Name</th>
+                        <th>Last Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Similarity Score</th>
+                        <th>Search Score</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for consumer in consumers %}
+                    <tr class="consumer-row" data-consumer-id="{{ consumer._id }}">
+                        <td>
+                            <span class="confidence-badge confidence-{{ 'high' if consumer.record_type == 'original' else 'medium' }}">
+                                {% if consumer.record_type == 'duplicate' %}
+                                    🔍 Duplicate
+                                {% else %}
+                                    ✨ Original
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="text-truncate" title="{{ consumer.first_name or 'N/A' }}">{{ consumer.first_name or 'N/A' }}</div>
+                        </td>
+                        <td>
+                            <div class="text-truncate" title="{{ consumer.last_name or 'N/A' }}">{{ consumer.last_name or 'N/A' }}</div>
+                        </td>
+                        <td>
+                            <div class="text-truncate" title="{{ consumer.email or 'N/A' }}">{{ consumer.email or 'N/A' }}</div>
+                        </td>
+                        <td>
+                            <div class="text-truncate" title="{{ consumer.phone or 'N/A' }}">{{ consumer.phone or 'N/A' }}</div>
+                        </td>
+                        <td class="score-cell">
+                            {% if consumer.max_similarity_score > 0 %}
+                                <span class="confidence-badge confidence-{{ 'high' if consumer.max_similarity_score > 70 else ('medium' if consumer.max_similarity_score > 40 else 'low') }}">
+                                    {{ consumer.max_similarity_score }}%
+                                </span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="score-cell">
+                            {% if consumer.max_search_score > 0 %}
+                                <span class="confidence-badge confidence-low">
+                                    {{ "%.2f"|format(consumer.max_search_score) }}
+                                </span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="action-cell">
+                            <div class="btn-group">
+                                <a href="{{ url_for('web.search_consumer_by_id', consumer_id=consumer._id) }}" 
+                                   class="btn btn-small btn-contained">
+                                    <span class="material-icons">search</span>
+                                    Find Duplicates
+                                </a>
+                                <a href="{{ url_for('web.update_customer', consumer_id=consumer._id) }}" 
+                                   class="btn btn-small btn-outlined">
+                                    <span class="material-icons">edit</span>
+                                    Edit Customer
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
     
-    <div class="pagination-controls">
-        {% if pagination.has_prev %}
-            <a href="{{ url_for('browse_consumers', page=1, filter=current_filter, search=search_term, per_page=pagination.per_page) }}" 
-               class="btn btn-pagination">First</a>
-            <a href="{{ url_for('browse_consumers', page=pagination.prev_page, filter=current_filter, search=search_term, per_page=pagination.per_page) }}" 
-               class="btn btn-pagination">Previous</a>
-        {% endif %}
-        
-        <span class="pagination-current">
-            Page {{ pagination.page }} of {{ pagination.total_pages }}
-        </span>
-        
-        {% if pagination.has_next %}
-            <a href="{{ url_for('browse_consumers', page=pagination.next_page, filter=current_filter, search=search_term, per_page=pagination.per_page) }}" 
-               class="btn btn-pagination">Next</a>
-            <a href="{{ url_for('browse_consumers', page=pagination.total_pages, filter=current_filter, search=search_term, per_page=pagination.per_page) }}" 
-               class="btn btn-pagination">Last</a>
-        {% endif %}
+
+</div>
+
+<!-- Atlas Search Token-based Pagination -->
+{% if consumers %}
+<div class="card mt-3">
+    <div class="card-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+            <div style="color: var(--on-surface-variant); font-size: 14px;">
+                Showing {{ pagination.position_text }}/{{ "{:,}".format(pagination.total_records) }} records (Page {{ pagination.page }}/{{ "{:,}".format(pagination.total_pages) }})
+                {% if search_term %}<br><strong>Search:</strong> "{{ search_term }}"{% endif %}
+                {% if current_filter != 'all' %}<br><strong>Filter:</strong> {{ current_filter|title }} records{% endif %}
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                {% if pagination.has_prev and pagination.prev_token %}
+                    <a href="{{ url_for('web.browse_consumers', token=pagination.prev_token, direction='before', filter=current_filter, search=search_term, per_page=pagination.per_page, page_estimate=pagination.page_estimate - 1) }}" 
+                       class="btn btn-outlined btn-small">
+                        <span class="material-icons">chevron_left</span>
+                        Previous
+                    </a>
+                {% endif %}
+                
+                {% if pagination.has_next and pagination.next_token %}
+                    <a href="{{ url_for('web.browse_consumers', token=pagination.next_token, direction='after', filter=current_filter, search=search_term, per_page=pagination.per_page, page_estimate=pagination.page_estimate + 1) }}" 
+                       class="btn btn-outlined btn-small">
+                        Next
+                        <span class="material-icons">chevron_right</span>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
     </div>
 </div>
 {% endif %}
 
 {% else %}
-<div class="no-results">
-    <div class="no-results-icon">📋</div>
-    <h2>No Consumers Found</h2>
-    <p>No consumers match your current filter criteria.</p>
-    <div class="no-results-actions">
-        <a href="{{ url_for('browse_consumers') }}" class="btn btn-primary">Show All Records</a>
-        <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to Search</a>
+<div class="card">
+    <div class="card-content" style="text-align: center; padding: 48px 24px;">
+        <div class="metric-icon primary" style="margin: 0 auto 24px auto; width: 64px; height: 64px;">
+            <span class="material-icons" style="font-size: 32px;">search_off</span>
+        </div>
+        <h2 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: var(--on-surface);">No Customers Found</h2>
+        <p style="margin: 0 0 32px 0; color: var(--on-surface-variant); font-size: 16px; line-height: 1.5; max-width: 400px; margin-left: auto; margin-right: auto;">
+            No consumers match your current filter criteria. Try adjusting the search or clear filters to see all records.
+        </p>
+        <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+            <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-contained">
+                <span class="material-icons">list</span>
+                Show All Records
+            </a>
+            <a href="{{ url_for('web.index') }}" class="btn btn-outlined">
+                <span class="material-icons">search</span>
+                Back to Search
+            </a>
+        </div>
     </div>
 </div>
 {% endif %}
 
+<!-- Atlas Search Query Preview & Execute -->
+{% from 'macros/atlas_search_query_preview.html' import atlas_search_query_preview %}
+{{ atlas_search_query_preview(
+    demo_mode=demo_mode,
+    title="Atlas Search Query Preview",
+    subtitle="Live preview of the Atlas Search query that will be executed for duplicate management",
+    execute_button_text="Execute Query",
+    execute_function_name="executeAtlasSearchQuery",
+    button_id="execute-atlas-query-btn-browse",
+    query_preview_id="query-preview-browse",
+    collapsible=true,
+    initially_collapsed=false,
+    settings=settings,
+    search_pipeline=search_pipeline
+) }}
+
+<!-- Atlas Search Analysis (Demo Mode Only) -->
+{% from 'macros/atlas_search_analysis.html' import atlas_search_analysis %}
+<div id="atlas-search-analysis-container-browse" style="display: none;">
+    {{ atlas_search_analysis(
+        search_pipeline=None,
+        execution_stats=None,
+        search_metadata=None,
+        explain_plan=None,
+        demo_mode=demo_mode,
+        subtitle="View the executed query results and performance statistics from your duplicate management search",
+        left_pane_title="Query Results",
+        query_results=None,
+        collapsible=true,
+        initially_collapsed=false,
+        analysis_id="atlas-search-analysis-browse",
+        settings=settings
+    ) }}
+</div>
+
 <script>
-// Make table rows clickable
+{% if demo_mode %}
+// Enhanced JSON syntax highlighting function to match MongoDB Atlas screenshot
+function syntaxHighlight(json) {
+    json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    
+    return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+        var cls = 'number';
+        if (/^"/.test(match)) {
+            if (/:$/.test(match)) {
+                // MongoDB keywords ($ prefixed)
+                if (match.includes('"$')) {
+                    cls = 'mongodb-keyword';
+                }
+                // MongoDB operators and field names
+                else if (/("(?:compound|should|must|filter|text|fuzzy|score|boost|path|query|maxEdits|value|concurrent|meta|searchScore|limit|sort|addFields)":)/.test(match)) {
+                    cls = 'mongodb-operator';
+                }
+                // Regular object keys
+                else {
+                    cls = 'mongodb-operator'; // Use orange color for all keys to match screenshot
+                }
+            } else {
+                cls = 'string';
+            }
+        } else if (/true|false/.test(match)) {
+            cls = 'boolean';
+        } else if (/null/.test(match)) {
+            cls = 'null';
+        }
+        return '<span class="json-' + cls + '">' + match + '</span>';
+    });
+}
+
+function updateQueryPreview() {
+    // Get the search term from the browse page search field
+    const searchInput = document.getElementById('search');
+    const filterSelect = document.getElementById('filter');
+    const searchTerm = searchInput ? searchInput.value.trim() : '';
+    const currentFilter = filterSelect ? filterSelect.value : 'all';
+    
+    // Parse the search term to extract potential field values
+    // This is a simple heuristic - in a real app you might want more sophisticated parsing
+    const formData = parseSearchTermToFields(searchTerm);
+    
+    // Add filter information to the form data for query building
+    formData.filter = currentFilter;
+    
+    // Call the macro's update function with proper parameters
+    if (typeof updateAtlasQueryPreviewMacro === 'function') {
+        updateAtlasQueryPreviewMacro('query-preview-browse', formData);
+    }
+}
+
+function parseSearchTermToFields(searchTerm) {
+    const formData = {
+        firstName: '',
+        lastName: '',
+        email: '',
+        phone: '',
+        address: ''
+    };
+    
+    if (!searchTerm) {
+        return formData;
+    }
+    
+    // Simple heuristics to parse search term into likely fields
+    // Check if it looks like an email
+    if (searchTerm.includes('@') && searchTerm.includes('.')) {
+        formData.email = searchTerm;
+    }
+    // Check if it looks like a phone number (contains only digits, spaces, dashes, parentheses)
+    else if (/^[\d\s\-\(\)\+]+$/.test(searchTerm)) {
+        formData.phone = searchTerm;
+    }
+    // Check if it's multiple words (likely first/last name)
+    else if (searchTerm.includes(' ')) {
+        const words = searchTerm.split(' ');
+        formData.firstName = words[0];
+        if (words.length > 1) {
+            formData.lastName = words.slice(1).join(' ');
+        }
+    }
+    // Single word - could be first name, last name, or part of address
+    else {
+        // Try to determine if it's more likely a name or address
+        // If it contains numbers, more likely an address
+        if (/\d/.test(searchTerm)) {
+            formData.address = searchTerm;
+        } else {
+            // Assume it's a first name
+            formData.firstName = searchTerm;
+        }
+    }
+    
+    return formData;
+}
+
+function updateAtlasSearchButton() {
+    const executeBtn = document.getElementById('execute-atlas-query-btn-browse');
+    const searchInput = document.getElementById('search');
+    const hasSearchTerm = searchInput && searchInput.value.trim().length > 0;
+    
+    if (executeBtn) {
+        // Enable button only if there's a search term
+        executeBtn.disabled = !hasSearchTerm;
+    }
+}
+
+function executeAtlasSearchQuery() {
+    // Get pipeline from the CodeMirror editor
+    const pipeline = getAtlasSearchPipelineFromEditor('query-preview-browse-editor');
+    
+    if (!pipeline) {
+        alert('Please check the JSON syntax in the query editor');
+        return;
+    }
+    
+    // Show loading state
+    const button = document.getElementById('execute-atlas-query-btn-browse');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<span class="material-icons">hourglass_empty</span> Executing...';
+    button.disabled = true;
+    
+    // Pipeline is now read from the CodeMirror editor
+    
+    // Execute the Atlas Search aggregation pipeline
+    fetch('/api/execute-query', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            type: 'aggregate',
+            pipeline: pipeline,
+            include_explain: true
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        // Restore button state
+        button.innerHTML = originalText;
+        button.disabled = false;
+        
+        if (data.success) {
+            // Show the Atlas Search analysis container with results
+            const analysisContainer = document.getElementById('atlas-search-analysis-container-browse');
+            console.log('Looking for analysis container:', analysisContainer);
+            
+            if (analysisContainer) {
+                console.log('Found analysis container, populating macro with data');
+                console.log('Raw data received:', data);
+                
+                // Update macro data by populating hidden elements that the macro's JavaScript will read
+                const executionStatsData = {
+                    execution_time_ms: data.metadata?.execution_time_ms || data.execution_stats?.execution_time_ms || data.metadata?.atlas_search_time_ms,
+                    python_round_trip_time_ms: data.metadata?.python_round_trip_time_ms || data.execution_stats?.python_round_trip_time_ms,
+                    timing_source: data.metadata?.timing_source || data.execution_stats?.timing_source,
+                    uses_mongodb_internal_timing: data.metadata?.uses_mongodb_internal_timing || data.execution_stats?.uses_mongodb_internal_timing,
+                    total_docs_examined: data.metadata?.total_docs_examined || data.execution_stats?.total_docs_examined || data.metadata?.docs_examined,
+                    result_count: data.count || data.metadata?.result_count || data.results?.length || 0
+                };
+                
+                console.log('Processed execution stats:', executionStatsData);
+                
+                const searchMetadata = data.search_metadata || { 
+                    concurrent_execution: true,
+                    count: { lowerBound: data.metadata?.total_docs_examined || 0 }
+                };
+                
+                // Ensure explainPlan uses the SAME consistent data as executionStatsData
+                const explainPlan = {
+                    "docs_examined": executionStatsData.total_docs_examined || 0,
+                    "execution_time_ms": executionStatsData.execution_time_ms || null,
+                    "python_round_trip_time_ms": executionStatsData.python_round_trip_time_ms || null,
+                    "timing_source": executionStatsData.timing_source || "python_measured",
+                    "note": "Atlas Search does not support traditional MongoDB explain plans",
+                    "search_metadata_available": data.search_metadata ? true : false
+                };
+
+                // Update statistics in the macro - find elements more precisely
+                const statisticsGrid = analysisContainer.querySelector('[style*="grid-template-columns: repeat(4, 1fr)"]');
+                if (statisticsGrid) {
+                    const statElements = statisticsGrid.querySelectorAll('div[style*="text-align: center"] div[style*="font-size: 16px"]');
+                    
+                    // Update Execution Time (first element) - only show if we have real data
+                    if (statElements[0]) {
+                        statElements[0].textContent = executionStatsData.execution_time_ms ? Math.round(executionStatsData.execution_time_ms) + 'ms' : '-';
+                    }
+                    
+                    // Update Docs Examined (second element) - only show if we have real data
+                    if (statElements[1]) {
+                        statElements[1].textContent = executionStatsData.total_docs_examined ? executionStatsData.total_docs_examined.toLocaleString() : '-';
+                    }
+                    
+                    // Update Results (third element) - only show if we have real data
+                    if (statElements[2]) {
+                        statElements[2].textContent = executionStatsData.result_count ? String(executionStatsData.result_count) : '-';
+                    }
+                }
+
+                // Update JSON content in macro
+                const resultsJsonEl = analysisContainer.querySelector('#results-json-macro');
+                const explainJsonEl = analysisContainer.querySelector('#explain-json-macro');
+                const metadataJsonEl = analysisContainer.querySelector('#metadata-json-macro');
+                
+                if (resultsJsonEl && data.results) {
+                    resultsJsonEl.innerHTML = syntaxHighlight(JSON.stringify(data.results, null, 2));
+                }
+                if (explainJsonEl) {
+                    explainJsonEl.innerHTML = syntaxHighlight(JSON.stringify(explainPlan, null, 2));
+                }
+                if (metadataJsonEl) {
+                    metadataJsonEl.innerHTML = syntaxHighlight(JSON.stringify(searchMetadata, null, 2));
+                }
+                
+                // Show the container
+                analysisContainer.style.display = 'block';
+                
+                console.log('Atlas Search execution completed successfully for browse page');
+            } else {
+                console.log('Analysis container not found, demo mode might be disabled');
+                // Show a simple success message when demo mode is disabled
+                alert(`Query executed successfully!\n\nResults found: ${data.results ? data.results.length : 0}\nExecution time: ${data.metadata?.atlas_execution_time_ms ? Math.round(data.metadata.atlas_execution_time_ms) + 'ms' : 'N/A'}`);
+            }
+
+            console.log('Atlas Search execution completed successfully');
+        } else {
+            alert('Error executing Atlas Search query: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        // Restore button state
+        button.innerHTML = originalText;
+        button.disabled = false;
+        
+        console.error('Error executing Atlas Search query:', error);
+        alert('Network error: ' + error.message);
+    });
+}
+{% endif %}
+
+// Make table rows clickable and set up search field listeners
 document.addEventListener('DOMContentLoaded', function() {
     const rows = document.querySelectorAll('.consumer-row');
     rows.forEach(row => {
@@ -193,6 +554,251 @@ document.addEventListener('DOMContentLoaded', function() {
         // Add hover effect
         row.style.cursor = 'pointer';
     });
+    
+    {% if demo_mode %}
+    // Set up event listeners for the search field to update Atlas Query Preview
+    const searchInput = document.getElementById('search');
+    const filterSelect = document.getElementById('filter');
+    
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            if (typeof updateQueryPreview === 'function') {
+                updateQueryPreview();
+            }
+            if (typeof updateAtlasSearchButton === 'function') {
+                updateAtlasSearchButton();
+            }
+        });
+    }
+    
+    if (filterSelect) {
+        filterSelect.addEventListener('change', function() {
+            if (typeof updateQueryPreview === 'function') {
+                updateQueryPreview();
+            }
+            if (typeof updateAtlasSearchButton === 'function') {
+                updateAtlasSearchButton();
+            }
+        });
+    }
+    
+    // Initial update of query preview and button state
+    if (typeof updateQueryPreview === 'function') {
+        updateQueryPreview();
+    }
+    if (typeof updateAtlasSearchButton === 'function') {
+        updateAtlasSearchButton();
+    }
+    {% endif %}
 });
+
+// Split-pane functionality
+let isDragging = false;
+let startX = 0;
+let startLeftWidth = 0;
+
+function initializeSplitPane() {
+    const splitContainer = document.getElementById('splitContainer');
+    const leftPane = document.getElementById('leftPane');
+    const rightPane = document.getElementById('rightPane');
+    const divider = document.getElementById('splitDivider');
+    
+    if (!splitContainer || !divider) return;
+    
+    divider.addEventListener('mousedown', initDrag);
+    document.addEventListener('mousemove', doDrag);
+    document.addEventListener('mouseup', stopDrag);
+}
+
+function initDrag(e) {
+    isDragging = true;
+    startX = e.clientX;
+    
+    const leftPane = document.getElementById('leftPane');
+    startLeftWidth = leftPane.offsetWidth;
+    
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+}
+
+function doDrag(e) {
+    if (!isDragging) return;
+    
+    e.preventDefault();
+    
+    const splitContainer = document.getElementById('splitContainer');
+    const leftPane = document.getElementById('leftPane');
+    const rightPane = document.getElementById('rightPane');
+    
+    const containerWidth = splitContainer.offsetWidth;
+    const deltaX = e.clientX - startX;
+    const newLeftWidth = startLeftWidth + deltaX;
+    
+    // Enforce minimum widths (30% for each pane)
+    const minWidth = containerWidth * 0.3;
+    const maxWidth = containerWidth * 0.7;
+    
+    if (newLeftWidth >= minWidth && newLeftWidth <= maxWidth) {
+        const leftPercent = (newLeftWidth / containerWidth) * 100;
+        const rightPercent = 100 - leftPercent;
+        
+        leftPane.style.width = leftPercent + '%';
+        rightPane.style.width = (rightPercent - 1) + '%'; // -1% for divider width
+    }
+}
+
+function stopDrag() {
+    isDragging = false;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+}
+
+function toggleExplainPane() {
+    const rightPane = document.getElementById('rightPane');
+    const divider = document.getElementById('splitDivider');
+    const leftPane = document.getElementById('leftPane');
+    const toggleBtn = document.getElementById('toggleExplainBtn');
+    
+    if (rightPane.style.display === 'none') {
+        rightPane.style.display = 'block';
+        divider.style.display = 'block';
+        leftPane.style.width = '60%';
+        if (toggleBtn) {
+            toggleBtn.innerHTML = '<span class="material-icons">analytics</span> Hide Plan';
+        }
+    } else {
+        rightPane.style.display = 'none';
+        divider.style.display = 'none';
+        leftPane.style.width = '100%';
+        if (toggleBtn) {
+            toggleBtn.innerHTML = '<span class="material-icons">analytics</span> Show Plan';
+        }
+    }
+}
+
+// Initialize split pane after DOM loads
+if (document.getElementById('splitContainer')) {
+    initializeSplitPane();
+}
+
 </script>
+
+<style>
+.split-container {
+    display: flex;
+    height: 600px;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 24px;
+}
+
+.split-pane {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.left-pane {
+    width: 60%;
+    border-right: 1px solid var(--gray-200);
+}
+
+.right-pane {
+    width: 39%;
+    background: var(--gray-50);
+}
+
+.pane-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--gray-200);
+    height: 50px;
+    box-sizing: border-box;
+}
+
+.pane-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.split-divider {
+    width: 1%;
+    background: var(--gray-300);
+    cursor: col-resize;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s;
+}
+
+.split-divider:hover {
+    background: var(--primary-300);
+}
+
+.divider-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    color: var(--on-surface-variant);
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px;
+    background: var(--surface);
+    border-radius: 6px;
+    border: 1px solid var(--gray-200);
+}
+
+.stat-label {
+    font-size: 12px;
+    color: var(--on-surface-variant);
+    margin-bottom: 4px;
+}
+
+.stat-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--on-surface);
+}
+
+.json-viewer {
+    background: var(--gray-900);
+    color: var(--gray-100);
+    padding: 12px;
+    border-radius: 6px;
+    font-family: var(--font-family-mono);
+    font-size: 12px;
+    overflow-x: auto;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.json-viewer pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+/* When explain pane is not shown, make table take full width */
+.split-container:not(:has(.right-pane)) .left-pane,
+.split-container .left-pane:only-child {
+    width: 100% !important;
+}
+</style>
+
 {% endblock %}
