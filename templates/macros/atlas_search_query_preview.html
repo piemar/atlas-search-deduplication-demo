@@ -374,16 +374,41 @@ function initializeAtlasQueryPreview() {
     });
 }
 
-// Helper function to get default Atlas Search pipeline
+// Helper function to get complete Atlas Search pipeline matching backend
 function getDefaultAtlasSearchPipeline() {
-    return [
+    const pipeline = [
         {
             "$search": {
                 "compound": {
                     "should": [
-                        // Dynamic queries will appear here as you type or edit
-                    ]
-                }
+                        {
+                            "text": {
+                                "query": "John",
+                                "path": "FirstName",
+                                "fuzzy": {"maxEdits": 2},
+                                "score": {"boost": {"value": 3}}
+                            }
+                        },
+                        {
+                            "text": {
+                                "query": "Smith", 
+                                "path": "LastName",
+                                "fuzzy": {"maxEdits": 2},
+                                "score": {"boost": {"value": 3}}
+                            }
+                        },
+                        {
+                            "text": {
+                                "query": "john@example.com",
+                                "path": "Email", 
+                                "fuzzy": {"maxEdits": 1},
+                                "score": {"boost": {"value": 5}}
+                            }
+                        }
+                    ],
+                    "minimumShouldMatch": 2  // Require 2 out of 3 matches for good precision
+                },
+                "concurrent": true  // Enable parallel execution for better performance
             }
         },
         {
@@ -396,9 +421,11 @@ function getDefaultAtlasSearchPipeline() {
                 "search_score": {"$gte": 0.0}
             }
         },
-        {"$limit": 10},
-        {"$sort": {"search_score": -1}}
+        {"$limit": 20},  // Over-fetch for better filtering (limit * 2), capped at 50
+        {"$sort": {"search_score": -1}}  // Sort by Atlas Search relevance
     ];
+    
+    return pipeline;
 }
 
 // Helper function to format JSON in CodeMirror editor
@@ -466,11 +493,36 @@ function getAtlasSearchPipelineFromEditor(editorId) {
     
     try {
         const content = editor.getValue();
-        return JSON.parse(content);
+        const parsed = JSON.parse(content);
+        
+        // Handle direct pipeline array format (the standard format now)
+        if (Array.isArray(parsed)) {
+            return parsed;
+        }
+        
+        console.warn('Expected array format for pipeline, got:', typeof parsed);
+        return null;
     } catch (error) {
         console.error('Invalid JSON in editor:', error);
         return null;
     }
+}
+
+// Helper function to calculate minimumShouldMatch (matching backend logic)
+function calculateMinimumShouldMatch(shouldConditions) {
+    const numConditions = shouldConditions.length;
+    
+    if (numConditions <= 1) {
+        return 1;  // Default: at least 1 condition must match
+    } else if (numConditions === 2) {
+        return 1;  // Allow flexibility with 2 conditions
+    } else if (numConditions === 3) {
+        return 2;  // Require 2 out of 3 matches for good precision
+    } else if (numConditions >= 4) {
+        return Math.max(2, Math.floor(numConditions / 2));  // Require at least half to match
+    }
+    
+    return 1;  // Fallback
 }
 
 // Enhanced query preview update function that can be called from parent templates
@@ -545,20 +597,40 @@ function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
             "text": {
                 "query": formData.address,
                 "path": "FormattedPostalAddressDescription",
-                "fuzzy": {"maxEdits": 2}
+                "fuzzy": {"maxEdits": 2},
+                "score": {"boost": {"value": 2}}
             }
         });
     }
     
-    // Build complete pipeline
+    // Calculate minimumShouldMatch based on number of conditions (matching backend logic)
+    const minimumShouldMatch = calculateMinimumShouldMatch(shouldConditions);
+    
+    // Build the search compound query
+    const searchCompound = {
+        "should": shouldConditions.length > 0 ? shouldConditions : [
+            {
+                "text": {
+                    "query": "example search",
+                    "path": "FirstName",
+                    "fuzzy": {"maxEdits": 2},
+                    "score": {"boost": {"value": 3}}
+                }
+            }
+        ]
+    };
+    
+    // Add minimumShouldMatch for better performance and precision
+    if (minimumShouldMatch > 1) {
+        searchCompound["minimumShouldMatch"] = minimumShouldMatch;
+    }
+    
+    // Build complete pipeline matching backend exactly
     const pipeline = [
         {
             "$search": {
-                "compound": {
-                    "should": shouldConditions.length > 0 ? shouldConditions : [
-                        // Default placeholder when no search criteria
-                    ]
-                }
+                "compound": searchCompound,
+                "concurrent": true  // Enable parallel execution for better performance
             }
         },
         {
@@ -571,11 +643,11 @@ function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
                 "search_score": {"$gte": 0.0}
             }
         },
-        {"$limit": 10},
-        {"$sort": {"search_score": -1}}
+        {"$limit": 20},  // Over-fetch for better filtering (limit * 2), capped at 50
+        {"$sort": {"search_score": -1}}  // Sort by Atlas Search relevance
     ];
     
-    // Update the CodeMirror editor with formatted JSON
+    // Update the CodeMirror editor with clean pipeline JSON
     try {
         const formattedJSON = JSON.stringify(pipeline, null, 2);
         editor.setValue(formattedJSON);

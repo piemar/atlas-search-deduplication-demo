@@ -1,5 +1,7 @@
-"""Core duplicate detection service."""
+"""Core duplicate detection service with concurrent processing."""
 import time
+import asyncio
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Dict, Any, Optional
 from ..models.customer import Customer, CustomerSearchCriteria, DuplicateCandidate, DuplicateResult
 from ..services.database import DatabaseService
@@ -22,6 +24,11 @@ class DuplicateDetectionService:
         self.search_service = AtlasSearchService(db_service)
         self.similarity_service = SimilarityService()
         self._cache_service = CacheService()  # Add cache service
+        
+        # Concurrency configuration
+        self._max_concurrent_workers = config.get('max_concurrent_workers', 4) if config else 4
+        self._similarity_batch_size = config.get('similarity_batch_size', 10) if config else 10
+        self._enable_concurrent_processing = config.get('enable_concurrent_processing', True) if config else True
         
         # Default settings
         self.default_settings = {
@@ -79,53 +86,34 @@ class DuplicateDetectionService:
             
             # Process and score results
             scoring_start = time.time()
-            duplicate_candidates = []
             
+            # Filter out self-matches first
+            filtered_results = []
             for result in search_results:
-                # Skip self-matches
                 if exclude_customer_id and str(result.get('_id')) == str(exclude_customer_id):
                     logger.debug(f"Skipping self-match for customer ID: {exclude_customer_id}")
                     continue
-                
-                # Convert database document to Customer model
-                candidate_customer = self._convert_db_record_to_customer(result)
-                search_customer = self._convert_search_criteria_to_customer(search_criteria)
-                
-                # Calculate similarity score
-                similarity_score = self.similarity_service.calculate_similarity_score(
-                    search_customer, candidate_customer
+                filtered_results.append(result)
+            
+            # Choose processing method based on configuration and result size
+            if self._enable_concurrent_processing and len(filtered_results) > self._similarity_batch_size:
+                # Use concurrent processing for large result sets
+                duplicate_candidates = self._process_candidates_concurrently(
+                    filtered_results,
+                    search_criteria,
+                    effective_settings,
+                    include_explain
                 )
-                
-                # Apply similarity threshold
-                if similarity_score < effective_settings['similarity_threshold']:
-                    continue
-                
-                # Get confidence level
-                confidence = self.similarity_service.get_confidence_level(
-                    similarity_score,
-                    effective_settings['high_confidence_threshold'],
-                    effective_settings['medium_confidence_threshold']
+                logger.info(f"Used concurrent processing for {len(filtered_results)} results")
+            else:
+                # Use sequential processing for small result sets or when disabled
+                duplicate_candidates = self._process_candidates_sequentially(
+                    filtered_results,
+                    search_criteria,
+                    effective_settings,
+                    include_explain
                 )
-                
-                # Determine matched fields based on similarity breakdown
-                matched_fields = self._get_matched_fields(search_customer, candidate_customer)
-                
-                # Create duplicate candidate
-                duplicate_candidate = DuplicateCandidate(
-                    customer=candidate_customer,
-                    similarity_score=similarity_score,
-                    search_score=result.get('search_score', 0.0),
-                    confidence_level=confidence,
-                    matched_fields=matched_fields
-                )
-                
-                # Add demo breakdown if requested
-                if effective_settings.get('demo_mode', False):
-                    duplicate_candidate.demo_breakdown = self.similarity_service.calculate_detailed_similarity_breakdown(
-                        search_customer, candidate_customer
-                    )
-                
-                duplicate_candidates.append(duplicate_candidate)
+                logger.info(f"Used sequential processing for {len(filtered_results)} results")
             
             scoring_time = time.time() - scoring_start
             
@@ -408,4 +396,197 @@ class DuplicateDetectionService:
             if search_words & candidate_words:  # If there's any word overlap
                 matched_fields.append('address')
         
-        return matched_fields
+            return matched_fields
+    
+    def _process_candidates_concurrently(self, 
+                                       search_results: List[Dict[str, Any]],
+                                       search_criteria: CustomerSearchCriteria,
+                                       settings: Dict[str, Any],
+                                       include_explain: bool = False) -> List[DuplicateCandidate]:
+        """
+        Process duplicate candidates with concurrent similarity scoring.
+        
+        Args:
+            search_results: Atlas Search results to process
+            search_criteria: Original search criteria
+            settings: Detection settings
+            include_explain: Whether to include detailed explanations
+            
+        Returns:
+            List of processed duplicate candidates
+        """
+        if not search_results:
+            return []
+        
+        # Convert search criteria to customer for comparison
+        search_customer = self._convert_search_criteria_to_customer(search_criteria)
+        duplicate_candidates = []
+        
+        # Process results in batches for optimal concurrency
+        batch_size = self._similarity_batch_size
+        batches = [search_results[i:i + batch_size] for i in range(0, len(search_results), batch_size)]
+        
+        with ThreadPoolExecutor(max_workers=self._max_concurrent_workers) as executor:
+            # Submit batch processing tasks
+            future_to_batch = {
+                executor.submit(
+                    self._process_batch,
+                    batch,
+                    search_customer,
+                    settings,
+                    include_explain
+                ): batch for batch in batches
+            }
+            
+            # Collect results as they complete
+            for future in as_completed(future_to_batch):
+                try:
+                    batch_candidates = future.result()
+                    duplicate_candidates.extend(batch_candidates)
+                except Exception as e:
+                    logger.error(f"Batch processing failed: {e}", exc_info=True)
+                    # Continue processing other batches even if one fails
+        
+        # Sort by similarity score (highest first)
+        duplicate_candidates.sort(key=lambda x: x.similarity_score, reverse=True)
+        
+        logger.info(
+            f"Concurrent processing completed: {len(duplicate_candidates)} candidates processed",
+            batches=len(batches),
+            concurrent_workers=self._max_concurrent_workers
+        )
+        
+        return duplicate_candidates
+    
+    def _process_batch(self,
+                      batch_results: List[Dict[str, Any]],
+                      search_customer: Customer,
+                      settings: Dict[str, Any],
+                      include_explain: bool) -> List[DuplicateCandidate]:
+        """
+        Process a batch of search results concurrently.
+        
+        Args:
+            batch_results: Batch of Atlas Search results
+            search_customer: Converted search criteria as Customer
+            settings: Detection settings
+            include_explain: Whether to include detailed explanations
+            
+        Returns:
+            List of duplicate candidates from this batch
+        """
+        batch_candidates = []
+        
+        for result in batch_results:
+            try:
+                # Convert database document to Customer model
+                candidate_customer = self._convert_db_record_to_customer(result)
+                
+                # Calculate similarity score
+                similarity_score = self.similarity_service.calculate_similarity_score(
+                    search_customer, candidate_customer
+                )
+                
+                # Apply similarity threshold
+                if similarity_score < settings['similarity_threshold']:
+                    continue
+                
+                # Get confidence level
+                confidence = self.similarity_service.get_confidence_level(
+                    similarity_score,
+                    settings['high_confidence_threshold'],
+                    settings['medium_confidence_threshold']
+                )
+                
+                # Determine matched fields
+                matched_fields = self._get_matched_fields(search_customer, candidate_customer)
+                
+                # Create duplicate candidate
+                duplicate_candidate = DuplicateCandidate(
+                    customer=candidate_customer,
+                    similarity_score=similarity_score,
+                    search_score=result.get('search_score', 0.0),
+                    confidence_level=confidence,
+                    matched_fields=matched_fields
+                )
+                
+                # Add demo breakdown if requested
+                if settings.get('demo_mode', False):
+                    duplicate_candidate.demo_breakdown = self.similarity_service.calculate_detailed_similarity_breakdown(
+                        search_customer, candidate_customer
+                    )
+                
+                batch_candidates.append(duplicate_candidate)
+                
+            except Exception as e:
+                logger.error(f"Failed to process candidate: {e}", result_id=result.get('_id'), exc_info=True)
+                # Continue processing other candidates in the batch
+        
+        return batch_candidates
+    
+    def _process_candidates_sequentially(self,
+                                       search_results: List[Dict[str, Any]],
+                                       search_criteria: CustomerSearchCriteria,
+                                       settings: Dict[str, Any],
+                                       include_explain: bool = False) -> List[DuplicateCandidate]:
+        """
+        Process duplicate candidates sequentially (original method).
+        
+        Args:
+            search_results: Atlas Search results to process
+            search_criteria: Original search criteria
+            settings: Detection settings
+            include_explain: Whether to include detailed explanations
+            
+        Returns:
+            List of processed duplicate candidates
+        """
+        search_customer = self._convert_search_criteria_to_customer(search_criteria)
+        duplicate_candidates = []
+        
+        for result in search_results:
+            try:
+                # Convert database document to Customer model
+                candidate_customer = self._convert_db_record_to_customer(result)
+                
+                # Calculate similarity score
+                similarity_score = self.similarity_service.calculate_similarity_score(
+                    search_customer, candidate_customer
+                )
+                
+                # Apply similarity threshold
+                if similarity_score < settings['similarity_threshold']:
+                    continue
+                
+                # Get confidence level
+                confidence = self.similarity_service.get_confidence_level(
+                    similarity_score,
+                    settings['high_confidence_threshold'],
+                    settings['medium_confidence_threshold']
+                )
+                
+                # Determine matched fields
+                matched_fields = self._get_matched_fields(search_customer, candidate_customer)
+                
+                # Create duplicate candidate
+                duplicate_candidate = DuplicateCandidate(
+                    customer=candidate_customer,
+                    similarity_score=similarity_score,
+                    search_score=result.get('search_score', 0.0),
+                    confidence_level=confidence,
+                    matched_fields=matched_fields
+                )
+                
+                # Add demo breakdown if requested
+                if settings.get('demo_mode', False):
+                    duplicate_candidate.demo_breakdown = self.similarity_service.calculate_detailed_similarity_breakdown(
+                        search_customer, candidate_customer
+                    )
+                
+                duplicate_candidates.append(duplicate_candidate)
+                
+            except Exception as e:
+                logger.error(f"Failed to process candidate: {e}", result_id=result.get('_id'), exc_info=True)
+                # Continue processing other candidates
+        
+        return duplicate_candidates

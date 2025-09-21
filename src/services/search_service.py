@@ -325,13 +325,24 @@ class AtlasSearchService:
         if not should_conditions:
             raise ValidationError("No valid search conditions could be built")
         
+        # Determine optimal minimumShouldMatch based on number of conditions
+        minimum_should_match = self._calculate_minimum_should_match(should_conditions)
+        
+        # Build the search compound query
+        search_compound = {
+            "should": should_conditions
+        }
+        
+        # Add minimumShouldMatch for better performance and precision
+        if minimum_should_match > 1:
+            search_compound["minimumShouldMatch"] = minimum_should_match
+        
         # Build the complete aggregation pipeline
         pipeline = [
             {
                 "$search": {
-                    "compound": {
-                        "should": should_conditions
-                    }
+                    "compound": search_compound,
+                    "concurrent": True  # Enable parallel execution for better performance
                 }
             },
             {
@@ -349,6 +360,29 @@ class AtlasSearchService:
         ]
         
         return pipeline
+    
+    def _calculate_minimum_should_match(self, should_conditions: List[Dict[str, Any]]) -> int:
+        """
+        Calculate optimal minimumShouldMatch value based on number of search conditions.
+        
+        Args:
+            should_conditions: List of Atlas Search should conditions
+            
+        Returns:
+            Optimal minimumShouldMatch value for better performance and precision
+        """
+        num_conditions = len(should_conditions)
+        
+        if num_conditions <= 1:
+            return 1  # Default: at least 1 condition must match
+        elif num_conditions == 2:
+            return 1  # Allow flexibility with 2 conditions
+        elif num_conditions == 3:
+            return 2  # Require 2 out of 3 matches for good precision
+        elif num_conditions >= 4:
+            return max(2, num_conditions // 2)  # Require at least half to match
+        
+        return 1  # Fallback
     
     def _add_match_indicators(self, results: List[Dict[str, Any]], 
                             search_criteria: Dict[str, Any], 
