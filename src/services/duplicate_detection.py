@@ -5,6 +5,7 @@ from ..models.customer import Customer, CustomerSearchCriteria, DuplicateCandida
 from ..services.database import DatabaseService
 from ..services.search_service import AtlasSearchService
 from ..services.similarity_scoring import SimilarityService
+from ..services.cache_service import CacheService, cached
 from ..utils.exceptions import DuplicateDetectionError, ValidationError
 from ..utils.logging import StructuredLogger, log_function_call
 from ..utils.validators import InputValidator
@@ -20,6 +21,7 @@ class DuplicateDetectionService:
         self.db_service = db_service
         self.search_service = AtlasSearchService(db_service)
         self.similarity_service = SimilarityService()
+        self._cache_service = CacheService()  # Add cache service
         
         # Default settings
         self.default_settings = {
@@ -288,13 +290,23 @@ class DuplicateDetectionService:
         
         return health_status
     
+    @cached(ttl=300, key_prefix="stats")  # Cache for 5 minutes
     def get_statistics(self) -> Dict[str, Any]:
-        """Get system statistics."""
+        """Get system statistics (cached for performance)."""
         try:
             return self.search_service.get_statistics()
         except Exception as e:
             logger.error("Failed to get statistics", error=str(e))
             return {}
+    
+    def invalidate_statistics_cache(self) -> None:
+        """Invalidate cached statistics (call after data changes)."""
+        self._cache_service.delete("stats")
+        logger.debug("Statistics cache invalidated")
+    
+    def get_cache_stats(self) -> Dict[str, Any]:
+        """Get cache performance statistics."""
+        return self._cache_service.get_stats()
     
     def _convert_db_record_to_customer(self, db_record: Dict[str, Any]) -> Customer:
         """Convert database record to Customer model."""

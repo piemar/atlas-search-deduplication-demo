@@ -11,9 +11,11 @@ logger = StructuredLogger.get_logger(__name__)
 # Create web blueprint
 web_bp = Blueprint('web', __name__)
 
-# Global cache for template consumers
+# Global cache for template consumers with TTL
 _template_consumers_cache = None
 _template_cache_loaded = False
+_template_cache_timestamp = 0
+_template_cache_ttl = 1800  # 30 minutes
 
 # Default settings - matches the original app.py
 DEFAULT_SETTINGS = {
@@ -151,22 +153,34 @@ def initialize_template_cache():
 
 def get_template_consumers():
     """Get cached sample consumers for easy selection (optimized for startup loading)"""
-    global _template_consumers_cache, _template_cache_loaded
+    import time
+    global _template_consumers_cache, _template_cache_loaded, _template_cache_timestamp, _template_cache_ttl
     
-    # Initialize cache if not already loaded
-    if not _template_cache_loaded or _template_consumers_cache is None:
+    current_time = time.time()
+    
+    # Check if cache is expired or not loaded
+    if (not _template_cache_loaded or 
+        _template_consumers_cache is None or 
+        (current_time - _template_cache_timestamp) > _template_cache_ttl):
+        
+        logger.debug("Template cache expired or not loaded, refreshing...")
         initialize_template_cache()
+        _template_cache_timestamp = current_time
+    else:
+        logger.debug("Using cached template consumers")
     
     return _template_consumers_cache
 
 
 def refresh_template_cache():
     """Refresh the template consumers cache with fresh data from database"""
-    global _template_consumers_cache, _template_cache_loaded
+    import time
+    global _template_consumers_cache, _template_cache_loaded, _template_cache_timestamp
     
     logger.info("Refreshing template consumers cache...")
     _template_consumers_cache = _load_template_consumers()
     _template_cache_loaded = True
+    _template_cache_timestamp = time.time()
     logger.info(f"Template cache refreshed with {len(_template_consumers_cache)} consumers")
     return _template_consumers_cache
 
@@ -678,16 +692,16 @@ def browse_consumers():
                 }
             })
         
-        # Always include execution plan for analysis
-        include_explain = True
+        # Only include execution plan if explicitly requested (performance optimization)
+        include_explain = request.args.get('include_explain', 'false').lower() == 'true'
         
-        # Execute with enhanced Atlas Search method for better performance and metadata
+        # Execute with enhanced Atlas Search method for better performance
         search_result = current_app.db_operations.atlas_search_with_explain(
             pipeline=pipeline,
             collection_name=None,
             timeout_ms=10000,
             include_explain=include_explain,
-            include_metadata=True  # For now, always include metadata for browse page
+            include_metadata=include_explain  # Only include metadata when explain is requested
         )
         
         raw_consumers = search_result['results']
