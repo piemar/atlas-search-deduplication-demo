@@ -54,7 +54,7 @@ def create_performance_requirements():
     print("📝 Adding performance dependencies to requirements...")
     
     # Read existing requirements
-    req_file = "requirements-refactored.txt"
+    req_file = "requirements.txt"
     existing_deps = []
     if os.path.exists(req_file):
         with open(req_file, 'r') as f:
@@ -74,7 +74,7 @@ def create_performance_requirements():
     if updated:
         with open(req_file, 'w') as f:
             f.write('\n'.join(existing_deps) + '\n')
-        print("  💾 Updated requirements-refactored.txt")
+        print("  💾 Updated requirements.txt")
 
 
 def create_nginx_config():

@@ -192,14 +192,14 @@ MONGODB_ATLAS_CLUSTER_NAME=dedup-staging-cluster
 cdk deploy --all --profile staging
 ```
 
-## 📚 **Migration from Terraform**
+## 📚 **Infrastructure Management**
 
-If migrating from existing Terraform setup:
+This CDK TypeScript configuration is the recommended and only supported way to deploy infrastructure for this demo. It provides:
 
-1. **Export Terraform State**: Document existing resource IDs
-2. **Import Existing Resources**: Use matching names in CDK
-3. **Gradual Migration**: Migrate search index first, then cluster
-4. **State Cleanup**: Destroy Terraform resources after CDK migration
+- **Declarative Infrastructure**: Version-controlled, reproducible deployments
+- **State Management**: CDK automatically tracks resource state
+- **Safe Updates**: Idempotent deployments with proper resource management
+- **TypeScript Benefits**: Strong typing and IDE support for infrastructure code
 
 ## 🧪 **Testing Deployment**
 

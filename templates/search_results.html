@@ -284,6 +284,22 @@
 </div>
 {% endif %}
 
+<!-- Atlas Search Query Preview & Execute -->
+{% from 'macros/atlas_search_query_preview.html' import atlas_search_query_preview %}
+{{ atlas_search_query_preview(
+    demo_mode=demo_mode,
+    title="Atlas Search Query Preview",
+    subtitle="Live preview of the Atlas Search query that was executed to find these customers",
+    execute_button_text="Execute Query",
+    execute_function_name="executeAtlasSearchQuery",
+    button_id="execute-atlas-query-btn-search",
+    query_preview_id="query-preview-search",
+    collapsible=true,
+    initially_collapsed=false,
+    settings=settings,
+    search_pipeline=search_pipeline
+) }}
+
 <!-- Atlas Search Analysis (Demo Mode Only) -->
 {% from 'macros/atlas_search_analysis.html' import atlas_search_analysis %}
 {{ atlas_search_analysis(
@@ -294,14 +310,45 @@
     demo_mode=demo_mode,
     subtitle="View the executed duplicate detection query results and performance statistics",
     left_pane_title="Query Results",
-    query_results=search_pipeline,
+    query_results=customers_json,
     settings=settings
 ) }}
 
 
 <script>
-// Add hover effects to customer rows
+// Atlas Search Query Preview Integration for Search Results Page
+function updateQueryPreview() {
+    // Get the search criteria from the page to build the search form data
+    const searchCriteria = {{ search_criteria | tojson | safe }};
+    
+    // Build formData object for the macro
+    const formData = {
+        firstName: searchCriteria.FirstName || '',
+        lastName: searchCriteria.LastName || '',
+        email: searchCriteria.Email || '',
+        phone: searchCriteria.Phone || '',
+        address: searchCriteria.FormattedPostalAddressDescription || ''
+    };
+    
+    if (typeof updateAtlasQueryPreviewMacro === 'function') {
+        updateAtlasQueryPreviewMacro('query-preview-search', formData);
+    }
+    
+    // Enable the execute button since we have valid search criteria
+    const executeButton = document.getElementById('execute-atlas-query-btn-search');
+    if (executeButton) {
+        executeButton.disabled = false;
+        executeButton.style.background = 'var(--success-500)';
+        executeButton.style.cursor = 'pointer';
+    }
+}
+
+// Initialize the query preview when page loads
 document.addEventListener('DOMContentLoaded', function() {
+    // Wait a bit for the macro to be fully loaded
+    setTimeout(updateQueryPreview, 100);
+    
+    // Add hover effects to customer rows
     const customerRows = document.querySelectorAll('.customer-row');
     customerRows.forEach(row => {
         row.addEventListener('mouseenter', function() {
@@ -312,6 +359,39 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+
+function executeAtlasSearchQuery() {
+    // Get search criteria for the query
+    const searchCriteria = {{ search_criteria | tojson | safe }};
+    
+    // Build the request data
+    const requestData = {
+        first_name: searchCriteria.FirstName || '',
+        last_name: searchCriteria.LastName || '',
+        email: searchCriteria.Email || '',
+        phone: searchCriteria.Phone || '',
+        address: searchCriteria.FormattedPostalAddressDescription || ''
+    };
+    
+    // Submit form to search endpoint
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("web.search_customers") }}';
+    
+    // Add form fields
+    Object.keys(requestData).forEach(key => {
+        if (requestData[key]) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = key;
+            input.value = requestData[key];
+            form.appendChild(input);
+        }
+    });
+    
+    document.body.appendChild(form);
+    form.submit();
+}
 </script>
 
 {% endblock %}

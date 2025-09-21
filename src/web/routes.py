@@ -372,6 +372,49 @@ def search_customers():
             db_field = reverse_field_mapping.get(model_field, model_field)
             template_search_criteria[db_field] = value
 
+        # Convert duplicates to template format (same processing as results.html)
+        duplicates_processed = []
+        for duplicate_candidate in results.duplicates:
+            # Use raw database document for consistent format with index page
+            if duplicate_candidate.raw_document:
+                dup_dict = duplicate_candidate.raw_document.copy()
+            else:
+                # Fallback to customer.to_dict(for_database=True) to get database field names
+                dup_dict = duplicate_candidate.customer.to_dict(for_database=True)
+            
+            # Add duplicate detection metadata
+            dup_dict['similarity_score'] = duplicate_candidate.similarity_score
+            dup_dict['matched_fields'] = getattr(duplicate_candidate, 'matched_fields', [])
+            dup_dict['search_score'] = duplicate_candidate.search_score
+            dup_dict['confidence_level'] = duplicate_candidate.confidence_level.to_dict()
+            
+            # Add demo breakdown if demo mode is enabled (using database field names)
+            if settings.get('demo_mode', False):
+                demo_breakdown = {
+                    'FirstName': {'score': 20 if dup_dict.get('FirstName') else 0, 'max_score': 40},
+                    'LastName': {'score': 20 if dup_dict.get('LastName') else 0, 'max_score': 40}, 
+                    'Email': {'score': 30 if dup_dict.get('Email') else 0, 'max_score': 60},
+                    'Phone': {'score': 15 if (dup_dict.get('Phone') or dup_dict.get('NormalisedPhone')) else 0, 'max_score': 20},
+                    'FormattedPostalAddressDescription': {'score': 15 if dup_dict.get('FormattedPostalAddressDescription') else 0, 'max_score': 20}
+                }
+                dup_dict['demo_breakdown'] = demo_breakdown
+            
+            # Ensure _id is properly set for templates
+            if duplicate_candidate.customer.id:
+                dup_dict['_id'] = str(duplicate_candidate.customer.id)
+            elif '_id' not in dup_dict and 'ObjectID' in dup_dict:
+                dup_dict['_id'] = str(dup_dict['ObjectID'])
+            
+            # Add template field name aliases for backward compatibility with templates
+            # This way templates can use either database names (FirstName) or template names (first_name)
+            dup_dict['first_name'] = dup_dict.get('FirstName')
+            dup_dict['last_name'] = dup_dict.get('LastName')  
+            dup_dict['email'] = dup_dict.get('Email')
+            dup_dict['phone'] = dup_dict.get('Phone') or dup_dict.get('NormalisedPhone') or dup_dict.get('NormalisedMobile')
+            dup_dict['address'] = dup_dict.get('FormattedPostalAddressDescription')
+                
+            duplicates_processed.append(dup_dict)
+
         # Get stats for template (similar to index route)
         stats = {
             'total_records': current_app.db_operations.estimated_document_count(collection_name=None)
@@ -380,6 +423,7 @@ def search_customers():
         return render_template('search_results.html', 
                              results=results,
                              customers=results.duplicates,  # Template expects 'customers' variable
+                             customers_json=duplicates_processed,  # Properly processed JSON-serializable version
                              search_criteria=template_search_criteria,
                              settings=settings,
                              stats=stats,
@@ -466,14 +510,62 @@ def debug_search():
             'total_records': current_app.db_operations.estimated_document_count(collection_name=None)
         }
         
+        # Convert duplicates to template format for test rendering (same processing as main route)
+        duplicates_processed_test = []
+        for duplicate_candidate in results.duplicates:
+            # Use raw database document for consistent format
+            if duplicate_candidate.raw_document:
+                dup_dict = duplicate_candidate.raw_document.copy()
+            else:
+                # Fallback to customer.to_dict(for_database=True)
+                dup_dict = duplicate_candidate.customer.to_dict(for_database=True)
+            
+            # Add duplicate detection metadata
+            dup_dict['similarity_score'] = duplicate_candidate.similarity_score
+            dup_dict['matched_fields'] = getattr(duplicate_candidate, 'matched_fields', [])
+            dup_dict['search_score'] = duplicate_candidate.search_score
+            dup_dict['confidence_level'] = duplicate_candidate.confidence_level.to_dict()
+            
+            # Add demo breakdown if demo mode is enabled
+            if settings.get('demo_mode', False):
+                demo_breakdown = {
+                    'FirstName': {'score': 20 if dup_dict.get('FirstName') else 0, 'max_score': 40},
+                    'LastName': {'score': 20 if dup_dict.get('LastName') else 0, 'max_score': 40}, 
+                    'Email': {'score': 30 if dup_dict.get('Email') else 0, 'max_score': 60},
+                    'Phone': {'score': 15 if (dup_dict.get('Phone') or dup_dict.get('NormalisedPhone')) else 0, 'max_score': 20},
+                    'FormattedPostalAddressDescription': {'score': 15 if dup_dict.get('FormattedPostalAddressDescription') else 0, 'max_score': 20}
+                }
+                dup_dict['demo_breakdown'] = demo_breakdown
+            
+            # Ensure _id is properly set
+            if duplicate_candidate.customer.id:
+                dup_dict['_id'] = str(duplicate_candidate.customer.id)
+            elif '_id' not in dup_dict and 'ObjectID' in dup_dict:
+                dup_dict['_id'] = str(dup_dict['ObjectID'])
+            
+            # Add template field name aliases
+            dup_dict['first_name'] = dup_dict.get('FirstName')
+            dup_dict['last_name'] = dup_dict.get('LastName')  
+            dup_dict['email'] = dup_dict.get('Email')
+            dup_dict['phone'] = dup_dict.get('Phone') or dup_dict.get('NormalisedPhone') or dup_dict.get('NormalisedMobile')
+            dup_dict['address'] = dup_dict.get('FormattedPostalAddressDescription')
+                
+            duplicates_processed_test.append(dup_dict)
+
         # Test template rendering
         try:
             rendered_template = render_template('search_results.html', 
                                  results=results,
                                  customers=results.duplicates,
+                                 customers_json=duplicates_processed_test,  # Properly processed JSON-serializable version
                                  search_criteria=template_search_criteria,
                                  settings=settings,
-                                 stats=stats)
+                                 stats=stats,
+                                 demo_mode=settings.get('demo_mode', False),
+                                 execution_stats=results.execution_stats,
+                                 search_metadata=results.search_metadata,
+                                 explain_plan=results.explain_plan,
+                                 search_pipeline=results.search_pipeline)
             template_status = "success"
             template_length = len(rendered_template)
         except Exception as template_error:
