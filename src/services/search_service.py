@@ -1,0 +1,409 @@
+"""Atlas Search service for MongoDB operations."""
+import time
+from typing import List, Dict, Any, Optional, Tuple
+from ..models.customer import Customer, CustomerSearchCriteria
+from ..services.database import DatabaseService, DatabaseOperations
+from ..utils.exceptions import SearchIndexError, DatabaseOperationError, ValidationError
+from ..utils.logging import StructuredLogger, log_function_call, log_database_operation
+from ..utils.validators import InputValidator
+
+logger = StructuredLogger.get_logger(__name__)
+
+
+class AtlasSearchService:
+    """Service for MongoDB Atlas Search operations."""
+    
+    def __init__(self, db_service: DatabaseService):
+        """Initialize search service."""
+        self.db_service = db_service
+        self.db_operations = DatabaseOperations(db_service)
+        
+        # Atlas Search configuration
+        self.search_config = {
+            'fuzzy_max_edits': {
+                'first_name': 2,
+                'last_name': 2,
+                'email': 1,
+                'phone': 1
+            },
+            'boost_weights': {
+                'first_name': 3,
+                'last_name': 3,
+                'email': 5,    # Highest weight
+                'phone': 2
+            },
+            'minimum_should_match': 1
+        }
+    
+    @log_function_call()
+    def find_potential_duplicates(self, search_criteria: CustomerSearchCriteria, 
+                                limit: int = 10, search_score_threshold: float = 0.0, 
+                                include_explain: bool = False) -> Tuple[List[Dict[str, Any]], float, Dict[str, Any]]:
+        """
+        Find potential duplicate customers using Atlas Search with optional explain plan.
+        
+        Args:
+            search_criteria: Customer search criteria
+            limit: Maximum number of results
+            search_score_threshold: Minimum Atlas Search score threshold
+            include_explain: If True, include execution plan and metadata
+            
+        Returns:
+            Tuple of (search results, search time in seconds, execution metadata)
+        """
+        start_time = time.time()
+        
+        try:
+            # Build Atlas Search pipeline
+            pipeline = self._build_search_pipeline(search_criteria, limit, search_score_threshold)
+            
+            logger.info(
+                "Executing Atlas Search for duplicate detection",
+                search_fields=len(search_criteria.get_search_fields()),
+                limit=limit,
+                score_threshold=search_score_threshold
+            )
+            
+            # Execute search with optional explain plan
+            if include_explain:
+                search_result = self.db_operations.atlas_search_with_explain(
+                    pipeline=pipeline,
+                    collection_name=None,
+                    timeout_ms=10000,
+                    include_explain=True,
+                    include_metadata=True
+                )
+                results = search_result['results']
+                execution_metadata = {
+                    'execution_stats': search_result.get('execution_stats', {}),
+                    'search_metadata': search_result.get('search_metadata', {}),
+                    'explain_plan': search_result.get('explain_plan'),
+                    'search_pipeline': pipeline
+                }
+            else:
+                # Use regular aggregate for backward compatibility when explain not needed
+                results = self.db_operations.aggregate(pipeline)
+                execution_metadata = {}
+            
+            search_time = time.time() - start_time
+            
+            logger.info(
+                "Atlas Search completed",
+                results_count=len(results),
+                search_time_seconds=round(search_time, 3),
+                performance_category="fast" if search_time < 0.1 else "acceptable" if search_time < 0.5 else "slow",
+                execution_plan_included=include_explain
+            )
+            
+            return results, search_time, execution_metadata
+            
+        except Exception as e:
+            search_time = time.time() - start_time
+            logger.error(
+                "Atlas Search query failed",
+                error_message=str(e),
+                search_criteria=search_criteria.to_dict(),
+                search_time_before_error=search_time,
+                exc_info=True
+            )
+            
+            # Return empty results with error metadata
+            empty_execution_metadata = {
+                'execution_stats': {'error': str(e)},
+                'search_metadata': {},
+                'explain_plan': None,
+                'search_pipeline': None
+            }
+            
+            # Provide specific error handling
+            if "index not found" in str(e).lower() or "unknown index" in str(e).lower():
+                raise SearchIndexError(
+                    "MongoDB Atlas Search index not found. Please create the search index.",
+                    error_code="INDEX_NOT_FOUND",
+                    details={
+                        'suggested_action': 'Create search index using search_index_definition.json',
+                        'db_name': self.db_service.config.DB_NAME,
+                        'collection_name': self.db_service.config.COLLECTION_NAME
+                    }
+                )
+            elif "timeout" in str(e).lower():
+                raise DatabaseOperationError(
+                    "Database query timeout. Please check your connection.",
+                    error_code="QUERY_TIMEOUT"
+                )
+            elif "unauthorized" in str(e).lower() or "authentication" in str(e).lower():
+                raise DatabaseOperationError(
+                    "Database authentication failed. Please check your credentials.",
+                    error_code="AUTH_FAILED"
+                )
+            else:
+                raise DatabaseOperationError(f"Atlas Search query failed: {e}")
+    
+    @log_function_call()
+    def find_customers_by_criteria(self, search_criteria: CustomerSearchCriteria, 
+                                 limit: int = 100) -> List[Dict[str, Any]]:
+        """
+        Find customers matching search criteria using regular MongoDB queries.
+        
+        Args:
+            search_criteria: Customer search criteria
+            limit: Maximum number of results
+            
+        Returns:
+            List of matching customer documents
+        """
+        try:
+            # Build MongoDB query for exact and partial matches
+            query_conditions = []
+            criteria_dict = search_criteria.to_dict()
+            
+            # Map API field names to database field names
+            field_mapping = {
+                'first_name': 'FirstName',
+                'last_name': 'LastName',
+                'email': 'Email',
+                'phone': ['NormalisedPhone', 'NormalisedMobile'],  # Search both phone fields
+                'address': 'FormattedPostalAddressDescription'
+            }
+            
+            for field, value in criteria_dict.items():
+                db_fields = field_mapping.get(field, field)
+                
+                if field in ['first_name', 'last_name', 'address']:
+                    # Case-insensitive partial match for names and address
+                    query_conditions.append({
+                        db_fields: {"$regex": f".*{value}.*", "$options": "i"}
+                    })
+                elif field == 'email':
+                    # Case-insensitive exact match for email
+                    query_conditions.append({
+                        db_fields: {"$regex": f"^{value}$", "$options": "i"}
+                    })
+                elif field == 'phone':
+                    # Handle phone field which maps to multiple database fields
+                    if isinstance(db_fields, list):
+                        # Search both phone fields using $or
+                        phone_conditions = []
+                        for db_field in db_fields:
+                            phone_conditions.append({db_field: {"$regex": f".*{value}.*", "$options": "i"}})
+                        query_conditions.append({"$or": phone_conditions})
+                    else:
+                        # Fallback for single field
+                        query_conditions.append({db_fields: {"$regex": f".*{value}.*", "$options": "i"}})
+            
+            # Combine conditions with OR logic
+            if len(query_conditions) == 1:
+                query = query_conditions[0]
+            else:
+                query = {"$or": query_conditions}
+            
+            # Execute query
+            results = self.db_operations.find_documents(
+                filter_query=query,
+                limit=limit,
+                sort=[('record_type', 1), ('LastName', 1), ('FirstName', 1)]
+            )
+            
+            # Add match indicators
+            self._add_match_indicators(results, criteria_dict, field_mapping)
+            
+            # Sort by relevance (number of matched fields)
+            results.sort(key=lambda x: len(x.get('matched_fields', [])), reverse=True)
+            
+            return results
+            
+        except Exception as e:
+            logger.error("Customer search failed", error=str(e))
+            raise DatabaseOperationError(f"Customer search failed: {e}")
+    
+    @log_database_operation("test_search_index")
+    def test_search_index(self) -> Tuple[bool, str]:
+        """
+        Test Atlas Search index availability by running a simple search.
+        
+        Returns:
+            Tuple of (success, message)
+        """
+        try:
+            test_pipeline = [
+                {
+                    "$search": {
+                        "compound": {
+                            "should": [
+                                {
+                                    "text": {
+                                        "query": "test",
+                                        "path": "FirstName"
+                                    }
+                                }
+                            ],
+                            "minimumShouldMatch": 1
+                        }
+                    }
+                },
+                {"$limit": 1}
+            ]
+            
+            # Try to run the search pipeline
+            results = self.db_operations.aggregate(test_pipeline)
+            return True, "Atlas Search index is working correctly"
+            
+        except Exception as e:
+            error_msg = str(e).lower()
+            if "index not found" in error_msg or "unknown index" in error_msg:
+                return False, "Atlas Search index not found. Please create the search index using search_index_definition.json"
+            else:
+                return False, f"Atlas Search test failed: {str(e)}"
+    
+    def _build_search_pipeline(self, search_criteria: CustomerSearchCriteria, 
+                             limit: int, search_score_threshold: float) -> List[Dict[str, Any]]:
+        """Build MongoDB Atlas Search aggregation pipeline."""
+        should_conditions = []
+        criteria_dict = search_criteria.to_dict()
+        
+        # Map API field names to database field names
+        field_mapping = {
+            'first_name': 'FirstName',
+            'last_name': 'LastName',
+            'email': 'Email',
+            'phone': ['NormalisedPhone', 'NormalisedMobile'],  # Search both phone fields
+            'address': 'FormattedPostalAddressDescription'
+        }
+        
+        # Build search conditions for each provided field
+        for field, value in criteria_dict.items():
+            if not value:
+                continue
+                
+            db_fields = field_mapping.get(field, field)
+            
+            # Validate the search value
+            if field == 'email':
+                try:
+                    InputValidator.validate_email(value)
+                except ValidationError as e:
+                    logger.warning(f"Invalid email in search criteria: {e}")
+                    continue
+            elif field in ['first_name', 'last_name']:
+                try:
+                    InputValidator.validate_name(value, field)
+                except ValidationError as e:
+                    logger.warning(f"Invalid {field} in search criteria: {e}")
+                    continue
+            elif field == 'phone':
+                try:
+                    InputValidator.validate_phone(value)
+                except ValidationError as e:
+                    logger.warning(f"Invalid phone in search criteria: {e}")
+                    continue
+            
+            # Handle phone field which maps to multiple database fields
+            if isinstance(db_fields, list):
+                # Create search conditions for each phone field
+                for db_field in db_fields:
+                    condition = {
+                        "text": {
+                            "query": value,
+                            "path": db_field,
+                            "fuzzy": {"maxEdits": self.search_config['fuzzy_max_edits'].get(field, 1)},
+                            "score": {"boost": {"value": self.search_config['boost_weights'].get(field, 1)}}
+                        }
+                    }
+                    should_conditions.append(condition)
+                continue
+            
+            # Build text search condition for single fields
+            condition = {
+                "text": {
+                    "query": value,
+                    "path": db_fields,
+                    "fuzzy": {"maxEdits": self.search_config['fuzzy_max_edits'].get(field, 1)},
+                    "score": {"boost": {"value": self.search_config['boost_weights'].get(field, 1)}}
+                }
+            }
+            should_conditions.append(condition)
+        
+        if not should_conditions:
+            raise ValidationError("No valid search conditions could be built")
+        
+        # Build the complete aggregation pipeline
+        pipeline = [
+            {
+                "$search": {
+                    "compound": {
+                        "should": should_conditions,
+                        "minimumShouldMatch": self.search_config['minimum_should_match']
+                    }
+                }
+            },
+            {
+                "$addFields": {
+                    "search_score": {"$meta": "searchScore"}
+                }
+            },
+            {
+                "$match": {
+                    "search_score": {"$gte": search_score_threshold}
+                }
+            },
+            {"$limit": min(limit * 2, 50)},  # Over-fetch for better filtering, but cap at 50
+            {"$sort": {"search_score": -1}}  # Sort by Atlas Search relevance
+        ]
+        
+        return pipeline
+    
+    def _add_match_indicators(self, results: List[Dict[str, Any]], 
+                            search_criteria: Dict[str, Any], 
+                            field_mapping: Dict[str, str]) -> None:
+        """Add match indicators to show which fields matched."""
+        for result in results:
+            result['matched_fields'] = []
+            
+            for api_field, value in search_criteria.items():
+                db_field = field_mapping.get(api_field, api_field)
+                
+                if db_field in result and result[db_field]:
+                    if api_field in ['first_name', 'last_name', 'address']:
+                        if value.lower() in result[db_field].lower():
+                            result['matched_fields'].append(db_field)
+                    elif api_field == 'email':
+                        if value.lower() == result[db_field].lower():
+                            result['matched_fields'].append(db_field)
+                    elif api_field == 'phone':
+                        if value == result[db_field]:
+                            result['matched_fields'].append(db_field)
+    
+    @log_function_call()
+    def get_statistics(self) -> Dict[str, Any]:
+        """Get collection statistics."""
+        try:
+            # Use estimated count for total (much faster)
+            total_records = self.db_operations.estimated_document_count()
+            
+            # Use count with fallback for filtered queries (with timeout protection)
+            original_records = self.db_operations.count_documents_with_fallback(
+                filter_query={"record_type": "original"}, timeout_seconds=10
+            )
+            duplicate_records = self.db_operations.count_documents_with_fallback(
+                filter_query={"record_type": "duplicate"}, timeout_seconds=10
+            )
+            
+            # Calculate duplicate percentage
+            duplicate_percentage = (duplicate_records / total_records * 100) if total_records > 0 else 0
+            
+            return {
+                'total_records': total_records,
+                'original_records': original_records,
+                'duplicate_records': duplicate_records,
+                'duplicate_percentage': round(duplicate_percentage, 1),
+                'data_quality_score': round(100 - duplicate_percentage, 1)
+            }
+        except Exception as e:
+            logger.error("Failed to get statistics", error=str(e))
+            return {
+                'total_records': 0,
+                'original_records': 0,
+                'duplicate_records': 0,
+                'duplicate_percentage': 0,
+                'data_quality_score': 100
+            }

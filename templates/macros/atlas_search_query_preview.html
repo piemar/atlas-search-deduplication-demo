@@ -1,0 +1,353 @@
+{% macro atlas_search_query_preview(
+    demo_mode=false,
+    title="Atlas Search Query Preview",
+    subtitle="Live preview of the Atlas Search query that will be executed",
+    execute_button_text="Execute Query",
+    execute_function_name="executeAtlasSearchQuery",
+    button_id="execute-atlas-query-btn",
+    query_preview_id="query-preview",
+    collapsible=true,
+    initially_collapsed=false
+) %}
+{% if demo_mode %}
+<div class="card mt-3 atlas-query-preview-card">
+    <div class="card-header collapsible-header" {% if collapsible %}onclick="toggleAtlasQueryPreview('{{ query_preview_id }}-card')" style="cursor: pointer;"{% endif %}>
+        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <div>
+                    <h2 class="card-title">
+                        <span class="material-icons" style="margin-right: 8px;">code</span>
+                        {{ title }}
+                    </h2>
+                    <p class="card-subtitle">{{ subtitle }}</p>
+                </div>
+                {% if collapsible %}
+                <button class="toggle-button" id="{{ query_preview_id }}-toggle-icon" style="background: none; border: none; cursor: pointer; padding: 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                    <span class="material-icons expand-collapse-icon" style="font-size: 24px; color: var(--gray-600); transition: transform 0.3s ease;">
+                        {% if initially_collapsed %}expand_more{% else %}expand_less{% endif %}
+                    </span>
+                </button>
+                {% endif %}
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <button onclick="event.stopPropagation(); {{ execute_function_name }}()" class="btn btn-contained" style="background: var(--success-500);" id="{{ button_id }}" disabled>
+                    <span class="material-icons">play_arrow</span>
+                    {{ execute_button_text }}
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="card-content collapsible-content" id="{{ query_preview_id }}-card" {% if collapsible and initially_collapsed %}style="display: none;"{% endif %}>
+        <div class="alert-info" style="margin-bottom: 16px;">
+            <span class="material-icons">info</span>
+            This shows the MongoDB Atlas Search query that will be executed when you search for customers.
+        </div>
+        
+        <div style="background: var(--gray-900); color: var(--white); padding: 16px; border-radius: 8px; font-family: var(--font-family-mono); font-size: 14px; overflow-x: auto;">
+            <div style="color: var(--gray-400); margin-bottom: 8px;">// MongoDB Atlas Search Pipeline</div>
+            <div id="{{ query_preview_id }}">
+                <div style="color: var(--primary-300);">db.customers.aggregate([</div>
+                <div style="margin-left: 16px; color: var(--gray-300);">
+                    {<br>
+                    &nbsp;&nbsp;<span style="color: var(--success-300);">"$search"</span>: {<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--warning-300);">"compound"</span>: {<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--error-300);">"should"</span>: [<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--gray-500);">// Dynamic queries will appear here as you type</span><br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;},<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--info-300);">"concurrent"</span>: <span style="color: var(--success-300);">true</span><br>
+                    &nbsp;&nbsp;}<br>
+                    }
+                </div>
+                <div style="color: var(--primary-300);">])</div>
+            </div>
+        </div>
+        
+        <div style="margin-top: 16px; font-size: 14px; color: var(--on-surface-variant);">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <span class="material-icons" style="font-size: 16px; color: var(--success-500);">tune</span>
+                <strong>Fuzzy Matching:</strong> Handles typos with up to 2 character differences
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <span class="material-icons" style="font-size: 16px; color: var(--primary-500);">trending_up</span>
+                <strong>Boost Scoring:</strong> Email and phone matches get higher relevance scores
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="material-icons" style="font-size: 16px; color: var(--warning-500);">speed</span>
+                <strong>Performance:</strong> Atlas Search index enables sub-second queries on millions of records
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Atlas Search Query Preview Styles */
+.atlas-query-preview-card .alert-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--info-50);
+    border: 1px solid var(--info-200);
+    border-radius: 8px;
+    color: var(--info-700);
+}
+
+.atlas-query-preview-card .alert-info .material-icons {
+    font-size: 20px;
+    color: var(--info-500);
+}
+
+/* Code preview responsive styling */
+.atlas-query-preview-card .code-preview {
+    background: var(--gray-900);
+    color: var(--white);
+    padding: 16px;
+    border-radius: 8px;
+    font-family: var(--font-family-mono);
+    font-size: 14px;
+    overflow-x: auto;
+    min-height: 200px;
+}
+
+/* Feature highlights styling */
+.atlas-query-preview-card .feature-highlights {
+    margin-top: 16px;
+    font-size: 14px;
+    color: var(--on-surface-variant);
+}
+
+.atlas-query-preview-card .feature-highlight {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.atlas-query-preview-card .feature-highlight:last-child {
+    margin-bottom: 0;
+}
+
+/* Execute button enhanced styling */
+.atlas-query-preview-card .execute-button {
+    background: var(--success-500);
+    transition: all 0.2s ease;
+}
+
+.atlas-query-preview-card .execute-button:hover:not(:disabled) {
+    background: var(--success-600);
+    transform: translateY(-1px);
+    box-shadow: var(--elevation-4);
+}
+
+.atlas-query-preview-card .execute-button:disabled {
+    background: var(--gray-400);
+    cursor: not-allowed;
+}
+
+/* Animation for query updates */
+.atlas-query-preview-card #{{ query_preview_id }} {
+    transition: opacity 0.2s ease;
+}
+
+.atlas-query-preview-card #{{ query_preview_id }}.updating {
+    opacity: 0.7;
+}
+
+/* Collapsible Card Styles */
+.atlas-query-preview-card .collapsible-header {
+    transition: background-color 0.2s ease;
+    border-radius: 8px 8px 0 0;
+}
+
+.atlas-query-preview-card .collapsible-header:hover {
+    background-color: var(--gray-50);
+}
+
+.atlas-query-preview-card .collapsible-content {
+    transition: max-height 0.3s ease, opacity 0.3s ease;
+    overflow: hidden;
+}
+
+.atlas-query-preview-card .collapsible-content.collapsed {
+    max-height: 0;
+    opacity: 0;
+}
+
+.atlas-query-preview-card .collapsible-content.expanded {
+    max-height: 2000px;
+    opacity: 1;
+}
+
+.atlas-query-preview-card .expand-collapse-icon {
+    transition: transform 0.3s ease;
+}
+
+.atlas-query-preview-card .expand-collapse-icon.collapsed {
+    transform: rotate(0deg);
+}
+
+.atlas-query-preview-card .expand-collapse-icon.expanded {
+    transform: rotate(180deg);
+}
+
+.atlas-query-preview-card .toggle-button:hover {
+    background-color: var(--gray-100) !important;
+}
+
+.atlas-query-preview-card .collapsible-header {
+    user-select: none;
+}
+
+.atlas-query-preview-card .collapsible-header:active {
+    background-color: var(--gray-100);
+}
+</style>
+
+<script>
+// Atlas Search Query Preview Macro JavaScript Functions
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize query preview functionality
+    initializeAtlasQueryPreview();
+});
+
+function initializeAtlasQueryPreview() {
+    // Find all Atlas Query Preview components on the page
+    const queryPreviewCards = document.querySelectorAll('.atlas-query-preview-card');
+    
+    queryPreviewCards.forEach(card => {
+        // Add class for styling
+        card.classList.add('atlas-query-preview-card');
+        
+        // Initialize event listeners for this component
+        const executeButton = card.querySelector('#{{ button_id }}');
+        const queryPreview = card.querySelector('#{{ query_preview_id }}');
+        
+        if (executeButton && queryPreview) {
+            // Add hover effects
+            executeButton.addEventListener('mouseenter', function() {
+                if (!this.disabled) {
+                    this.style.transform = 'translateY(-1px)';
+                    this.style.boxShadow = 'var(--elevation-4)';
+                }
+            });
+            
+            executeButton.addEventListener('mouseleave', function() {
+                this.style.transform = '';
+                this.style.boxShadow = '';
+            });
+            
+            // Add visual feedback for disabled state
+            const observer = new MutationObserver(function(mutations) {
+                mutations.forEach(function(mutation) {
+                    if (mutation.type === 'attributes' && mutation.attributeName === 'disabled') {
+                        const button = mutation.target;
+                        if (button.disabled) {
+                            button.style.background = 'var(--gray-400)';
+                            button.style.cursor = 'not-allowed';
+                        } else {
+                            button.style.background = 'var(--success-500)';
+                            button.style.cursor = 'pointer';
+                        }
+                    }
+                });
+            });
+            
+            observer.observe(executeButton, { attributes: true });
+        }
+    });
+}
+
+// Enhanced query preview update function that can be called from parent templates
+function updateAtlasQueryPreviewMacro(queryPreviewId, formData) {
+    const preview = document.getElementById(queryPreviewId);
+    if (!preview) return;
+    
+    // Add updating animation
+    preview.classList.add('updating');
+    
+    setTimeout(() => {
+        let queries = [];
+        
+        // Build query conditions based on form data
+        if (formData.firstName) {
+            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.firstName}", <span style="color: var(--warning-300);">"path"</span>: "FirstName", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
+        }
+        
+        if (formData.lastName) {
+            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.lastName}", <span style="color: var(--warning-300);">"path"</span>: "LastName", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
+        }
+        
+        if (formData.email) {
+            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.email}", <span style="color: var(--warning-300);">"path"</span>: "Email", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 3 } } } }`);
+        }
+        
+        if (formData.phone) {
+            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.phone}", <span style="color: var(--warning-300);">"path"</span>: "NormalisedPhone", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 2 } } } }`);
+            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.phone}", <span style="color: var(--warning-300);">"path"</span>: "NormalisedMobile", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 2 } } } }`);
+        }
+        
+        if (formData.address) {
+            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${formData.address}", <span style="color: var(--warning-300);">"path"</span>: "FormattedPostalAddressDescription", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
+        }
+        
+        if (queries.length === 0) {
+            queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--gray-500);">// Enter customer information to see the query</span>`);
+        }
+        
+        preview.innerHTML = `
+            <div style="color: var(--primary-300);">db.customers.aggregate([</div>
+            <div style="margin-left: 16px; color: var(--gray-300);">
+                {<br>
+                &nbsp;&nbsp;<span style="color: var(--success-300);">"$search"</span>: {<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--warning-300);">"compound"</span>: {<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--error-300);">"should"</span>: [<br>
+                ${queries.join(',<br>')}<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;},<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--info-300);">"concurrent"</span>: <span style="color: var(--success-300);">true</span><br>
+                &nbsp;&nbsp;}<br>
+                }
+            </div>
+            <div style="color: var(--primary-300);">])</div>
+        `;
+        
+        // Remove updating animation
+        preview.classList.remove('updating');
+    }, 100);
+}
+
+// Toggle function for Atlas Search Query Preview
+function toggleAtlasQueryPreview(contentId) {
+    const content = document.getElementById(contentId);
+    const icon = document.getElementById(contentId.replace('-card', '-toggle-icon')).querySelector('.material-icons');
+    
+    if (content && icon) {
+        if (content.style.display === 'none') {
+            // Expand
+            content.style.display = 'block';
+            content.classList.remove('collapsed');
+            content.classList.add('expanded');
+            icon.textContent = 'expand_less';
+            icon.classList.remove('collapsed');
+            icon.classList.add('expanded');
+        } else {
+            // Collapse
+            content.classList.remove('expanded');
+            content.classList.add('collapsed');
+            icon.textContent = 'expand_more';
+            icon.classList.remove('expanded');
+            icon.classList.add('collapsed');
+            
+            // Hide after animation
+            setTimeout(() => {
+                if (content.classList.contains('collapsed')) {
+                    content.style.display = 'none';
+                }
+            }, 300);
+        }
+    }
+}
+</script>
+{% endif %}
+{% endmacro %}

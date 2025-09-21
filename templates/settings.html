@@ -178,7 +178,7 @@
             <!-- Form Actions -->
             <div class="card">
                 <div class="card-actions">
-                    <a href="{{ url_for('test_connection') }}" class="btn btn-text">
+                    <a href="{{ url_for('web.test_connection') }}" class="btn btn-text">
                         <span class="material-icons">wifi</span>
                         Test Connection
                     </a>
@@ -318,7 +318,7 @@ function toggleDemoMode() {
 
 function resetSettings() {
     if (confirm('Reset all settings to default values? This cannot be undone.')) {
-        fetch('{{ url_for("reset_settings") }}', {
+        fetch('{{ url_for("web.reset_settings") }}', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

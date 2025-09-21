@@ -13,7 +13,7 @@
             <h1 class="page-title">Customer Search Results</h1>
             <p class="page-subtitle">Found {{ customers|length }} customers matching your search criteria</p>
         </div>
-        <a href="{{ url_for('index') }}" class="btn btn-outlined">
+        <a href="{{ url_for('web.index') }}" class="btn btn-outlined">
             <span class="material-icons">arrow_back</span>
             New Search
         </a>
@@ -130,7 +130,7 @@
         </thead>
         <tbody>
             {% for customer in customers %}
-            <tr class="customer-row" style="cursor: pointer;" onclick="window.location.href='{{ url_for('search_consumer_by_id', consumer_id=customer._id) }}'">
+            <tr class="customer-row" style="cursor: pointer;" onclick="window.location.href='{{ url_for('web.search_consumer_by_id', consumer_id=customer._id) }}'">
                 <td>
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         <div class="confidence-badge {{ 'high' if customer.record_type == 'original' else 'medium' }}">
@@ -141,7 +141,7 @@
                             {% endif %}
                         </div>
                         <div style="font-family: var(--font-family-mono); font-size: 10px; color: var(--on-surface-variant); text-transform: uppercase;">
-                            {{ customer._id[:8] }}...
+                            {{ customer._id|string|truncate(8, True, '') }}...
                         </div>
                     </div>
                 </td>
@@ -189,12 +189,12 @@
                 </td>
                 <td class="action-cell" onclick="event.stopPropagation();">
                     <div style="display: flex; gap: 8px;">
-                        <a href="{{ url_for('search_consumer_by_id', consumer_id=customer._id) }}" 
+                        <a href="{{ url_for('web.search_consumer_by_id', consumer_id=customer._id) }}" 
                            class="btn btn-small btn-contained" title="Find duplicate records for this customer">
                             <span class="material-icons">search</span>
                             Find Duplicates
                         </a>
-                        <a href="{{ url_for('update_customer', consumer_id=customer._id) }}" 
+                        <a href="{{ url_for('web.update_customer', consumer_id=customer._id) }}" 
                            class="btn btn-small btn-outlined" title="Edit customer information">
                             <span class="material-icons">edit</span>
                             Edit
@@ -211,15 +211,15 @@
 <div class="card mt-3">
     <div class="card-content">
         <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
-            <a href="{{ url_for('index') }}" class="btn btn-contained">
+            <a href="{{ url_for('web.index') }}" class="btn btn-contained">
                 <span class="material-icons">search</span>
                 New Search
             </a>
-            <a href="{{ url_for('browse_consumers') }}" class="btn btn-outlined">
+            <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-outlined">
                 <span class="material-icons">list</span>
                 Duplicate Management
             </a>
-            <a href="{{ url_for('customer_management') }}" class="btn btn-outlined">
+            <a href="{{ url_for('web.customer_management') }}" class="btn btn-outlined">
                 <span class="material-icons">person_add</span>
                 Add New Customer
             </a>
@@ -271,11 +271,11 @@
         </div>
         
         <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
-            <a href="{{ url_for('index') }}" class="btn btn-contained">
+            <a href="{{ url_for('web.index') }}" class="btn btn-contained">
                 <span class="material-icons">search</span>
                 Try Different Search
             </a>
-            <a href="{{ url_for('browse_consumers') }}" class="btn btn-outlined">
+            <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-outlined">
                 <span class="material-icons">list</span>
                 Browse All Customers
             </a>
@@ -283,6 +283,20 @@
     </div>
 </div>
 {% endif %}
+
+<!-- Atlas Search Analysis (Demo Mode Only) -->
+{% from 'macros/atlas_search_analysis.html' import atlas_search_analysis %}
+{{ atlas_search_analysis(
+    search_pipeline=search_pipeline,
+    execution_stats=execution_stats,
+    search_metadata=search_metadata,
+    explain_plan=explain_plan,
+    demo_mode=demo_mode,
+    subtitle="View the executed duplicate detection query results and performance statistics",
+    left_pane_title="Query Results",
+    query_results=search_pipeline
+) }}
+
 
 <script>
 // Add hover effects to customer rows

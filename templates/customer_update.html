@@ -14,7 +14,7 @@
             <p class="page-subtitle">Modify customer details. System will check for duplicates if significant changes are made.</p>
         </div>
         <div class="page-header-actions">
-            <a href="{{ url_for('browse_consumers') }}" class="btn btn-outlined">
+            <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-outlined">
                 <span class="material-icons">arrow_back</span>
                 Back to Browse
             </a>
@@ -120,7 +120,7 @@
             <span class="material-icons">save</span>
             Update Customer
         </button>
-        <a href="{{ url_for('search_consumer_by_id', consumer_id=customer._id) }}" 
+        <a href="{{ url_for('web.search_consumer_by_id', consumer_id=customer._id) }}" 
            class="btn btn-outlined">
             <span class="material-icons">cancel</span>
             Cancel

@@ -57,7 +57,7 @@
         <p class="card-subtitle">When a new customer calls, add their information here. System will check for existing records.</p>
     </div>
     <div class="card-content">
-        <form method="POST" action="{{ url_for('add_customer') }}">
+        <form method="POST" action="{{ url_for('web.add_customer') }}">
             <div class="grid-2">
                 <div class="form-field">
                     <label class="form-label" for="first_name">
@@ -132,7 +132,7 @@
     </div>
     <div class="card-content">
         <div class="grid-2">
-            <div class="card" style="cursor: pointer; transition: all 0.2s;" onclick="window.location.href='{{ url_for('index') }}'">
+            <div class="card" style="cursor: pointer; transition: all 0.2s;" onclick="window.location.href='{{ url_for('web.index') }}'">
                 <div class="card-content">
                     <div style="display: flex; align-items: flex-start; gap: 16px;">
                         <div class="metric-icon primary">
@@ -154,7 +154,7 @@
                 </div>
             </div>
             
-            <div class="card" style="cursor: pointer; transition: all 0.2s;" onclick="window.location.href='{{ url_for('browse_consumers') }}'">
+            <div class="card" style="cursor: pointer; transition: all 0.2s;" onclick="window.location.href='{{ url_for('web.browse_consumers') }}'">
                 <div class="card-content">
                     <div style="display: flex; align-items: flex-start; gap: 16px;">
                         <div class="metric-icon success">

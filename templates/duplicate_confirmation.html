@@ -17,7 +17,7 @@
             <p class="page-subtitle">Found existing customers that may match this record. Please review and choose how to proceed.</p>
         </div>
         <div class="page-header-actions">
-            <a href="{{ url_for('customer_management') }}" class="btn btn-outlined">
+            <a href="{{ url_for('web.customer_management') }}" class="btn btn-outlined">
                 <span class="material-icons">arrow_back</span>
                 Back to Add Customer
             </a>
@@ -55,6 +55,82 @@
             </div>
             {% endif %}
         </div>
+    </div>
+</div>
+<!-- Action Options -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="material-icons">help</span>
+            What would you like to do?
+        </h2>
+        <p class="card-subtitle">Choose how to handle this potential duplicate customer</p>
+    </div>
+    <div class="card-content">
+        <form method="POST" action="{{ url_for('web.confirm_customer_action') }}" id="actionForm">
+            <!-- Hidden fields to preserve customer data -->
+            <input type="hidden" name="action" value="{{ action }}">
+            <input type="hidden" name="first_name" value="{{ customer_data.first_name }}">
+            <input type="hidden" name="last_name" value="{{ customer_data.last_name }}">
+            <input type="hidden" name="email" value="{{ customer_data.email }}">
+            <input type="hidden" name="phone" value="{{ customer_data.phone }}">
+            <input type="hidden" name="address" value="{{ customer_data.address }}">
+            {% if action == "update" %}
+            <input type="hidden" name="customer_id" value="{{ customer_data._id }}">
+            {% endif %}
+            <input type="hidden" name="choice" id="choice">
+            <input type="hidden" name="existing_customer_id" id="existing_customer_id">
+            
+            <div class="grid-3">
+                <div class="card action-card" onclick="setChoice('proceed')" style="cursor: pointer;">
+                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
+                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
+                            <span class="material-icons" style="font-size: 48px; color: var(--success-500);">add_circle</span>
+                        </div>
+                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Proceed Anyway</h4>
+                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
+                            These are different customers. {{ "Add" if action == "add" else "Update" }} as planned.
+                        </p>
+                        <div class="btn btn-contained">
+                            <span class="material-icons">arrow_forward</span>
+                            Continue
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card action-card" onclick="showExistingSelection()" style="cursor: pointer;">
+                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
+                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
+                            <span class="material-icons" style="font-size: 48px; color: var(--primary-500);">person</span>
+                        </div>
+                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Use Existing Record</h4>
+                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
+                            This customer already exists. Use one of the existing records instead.
+                        </p>
+                        <div class="btn btn-outlined">
+                            <span class="material-icons">check_circle</span>
+                            Select Existing
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card action-card" onclick="setChoice('merge')" style="cursor: pointer;">
+                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
+                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
+                            <span class="material-icons" style="font-size: 48px; color: var(--warning-500);">merge</span>
+                        </div>
+                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Merge Information</h4>
+                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
+                            Combine information from existing and new records.
+                        </p>
+                        <div class="btn btn-outlined" style="background: var(--warning-50); color: var(--warning-700); border-color: var(--warning-200);">
+                            <span class="material-icons">sync</span>
+                            Merge Records
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -122,82 +198,6 @@
     </div>
 </div>
 
-<!-- Action Options -->
-<div class="card mb-3">
-    <div class="card-header">
-        <h2 class="card-title">
-            <span class="material-icons">help</span>
-            What would you like to do?
-        </h2>
-        <p class="card-subtitle">Choose how to handle this potential duplicate customer</p>
-    </div>
-    <div class="card-content">
-        <form method="POST" action="{{ url_for('confirm_customer_action') }}" id="actionForm">
-            <!-- Hidden fields to preserve customer data -->
-            <input type="hidden" name="action" value="{{ action }}">
-            <input type="hidden" name="first_name" value="{{ customer_data.first_name }}">
-            <input type="hidden" name="last_name" value="{{ customer_data.last_name }}">
-            <input type="hidden" name="email" value="{{ customer_data.email }}">
-            <input type="hidden" name="phone" value="{{ customer_data.phone }}">
-            <input type="hidden" name="address" value="{{ customer_data.address }}">
-            {% if action == "update" %}
-            <input type="hidden" name="customer_id" value="{{ customer_data._id }}">
-            {% endif %}
-            <input type="hidden" name="choice" id="choice">
-            <input type="hidden" name="existing_customer_id" id="existing_customer_id">
-            
-            <div class="grid-3">
-                <div class="card action-card" onclick="setChoice('proceed')" style="cursor: pointer;">
-                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
-                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
-                            <span class="material-icons" style="font-size: 48px; color: var(--success-500);">add_circle</span>
-                        </div>
-                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Proceed Anyway</h4>
-                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
-                            These are different customers. {{ "Add" if action == "add" else "Update" }} as planned.
-                        </p>
-                        <div class="btn btn-contained">
-                            <span class="material-icons">arrow_forward</span>
-                            Continue
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card action-card" onclick="showExistingSelection()" style="cursor: pointer;">
-                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
-                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
-                            <span class="material-icons" style="font-size: 48px; color: var(--primary-500);">person</span>
-                        </div>
-                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Use Existing Record</h4>
-                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
-                            This customer already exists. Use one of the existing records instead.
-                        </p>
-                        <div class="btn btn-outlined">
-                            <span class="material-icons">check_circle</span>
-                            Select Existing
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="card action-card" onclick="setChoice('merge')" style="cursor: pointer;">
-                    <div class="card-content" style="text-align: center; padding: var(--spacing-4);">
-                        <div class="action-icon" style="margin-bottom: var(--spacing-3);">
-                            <span class="material-icons" style="font-size: 48px; color: var(--warning-500);">merge</span>
-                        </div>
-                        <h4 style="margin: 0 0 var(--spacing-2) 0; font-weight: 600;">Merge Information</h4>
-                        <p style="margin: 0 0 var(--spacing-3) 0; color: var(--on-surface-variant);">
-                            Combine information from existing and new records.
-                        </p>
-                        <div class="btn btn-outlined" style="background: var(--warning-50); color: var(--warning-700); border-color: var(--warning-200);">
-                            <span class="material-icons">sync</span>
-                            Merge Records
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
 
 <script>
 function setChoice(choice) {

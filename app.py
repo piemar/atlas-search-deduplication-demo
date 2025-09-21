@@ -1146,6 +1146,8 @@ def find_duplicates_for_customer(customer_data, limit=None):
 @app.route('/')
 def index():
     """Home page with customer lookup form and statistics"""
+    # Import here to avoid circular imports
+    from src.web.routes import get_template_consumers
     templates = get_template_consumers()
     
     # Get settings and statistics
@@ -1252,46 +1254,7 @@ def api_search():
         logger.error(f"API search failed: {e}")
         return jsonify({'error': 'Search failed'}), 500
 
-def get_template_consumers():
-    """Get sample consumers from different categories for easy selection"""
-    if collection is None:
-        return []
-    
-    try:
-        templates = []
-        
-        # Get a high-quality duplicate (should have high similarity score)
-        high_confidence_query = [
-            {"$match": {"record_type": "duplicate"}},
-            {"$sample": {"size": 3}}
-        ]
-        high_conf_duplicates = list(collection.aggregate(high_confidence_query))
-        
-        # Get original records
-        original_query = [
-            {"$match": {"record_type": "original"}},
-            {"$sample": {"size": 3}}
-        ]
-        originals = list(collection.aggregate(original_query))
-        
-        # Categorize templates and map field names
-        for record in high_conf_duplicates:
-            record['category'] = 'High Confidence Duplicate'
-            record['description'] = 'Known duplicate with typos - should show high similarity matches'
-            mapped_record = map_db_fields_to_template_fields(record)
-            templates.append(mapped_record)
-            
-        for record in originals:
-            record['category'] = 'Original Record'
-            record['description'] = 'Clean original record - may or may not have duplicates'
-            mapped_record = map_db_fields_to_template_fields(record)
-            templates.append(mapped_record)
-            
-        return templates
-        
-    except Exception as e:
-        logger.error(f"Failed to get template consumers: {e}")
-        return []
+# Template consumers are now cached - see src.web.routes for implementation
 
 @app.route('/browse')
 def browse_consumers():
@@ -1374,6 +1337,8 @@ def browse_consumers():
 @app.route('/api/templates')
 def api_get_templates():
     """API endpoint to get template consumers"""
+    # Import here to avoid circular imports
+    from src.web.routes import get_template_consumers
     templates = get_template_consumers()
     
     # Convert ObjectId to string for JSON serialization and map field names
@@ -2339,8 +2304,26 @@ def invalidate_statistics_cache():
     except Exception as e:
         logger.warning(f"Failed to invalidate statistics cache: {e}")
 
+def initialize_application():
+    """Initialize application components at startup"""
+    logger.info("Starting application initialization...")
+    
+    try:
+        # Initialize template cache at startup for better performance
+        with app.app_context():
+            from src.web.routes import initialize_template_cache
+            initialize_template_cache()
+            logger.info("Application initialization completed successfully")
+    except Exception as e:
+        logger.warning(f"Template cache initialization failed during startup: {e}")
+        logger.info("Application will initialize templates on first request instead")
+
+
 if __name__ == '__main__':
     if init_db():
+        # Initialize application components
+        initialize_application()
+        
         port = int(os.getenv('PORT', 6000))
         host = os.getenv('HOST', '0.0.0.0')
         app.run(debug=True, host=host, port=port)

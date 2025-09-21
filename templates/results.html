@@ -14,7 +14,7 @@
             <p class="page-subtitle">{{ "Known customer profile analysis" if customer_data._id else "Search results for customer inquiry" }}</p>
         </div>
         <div class="page-header-actions">
-            <a href="{{ url_for('index') }}" class="btn btn-outlined">
+            <a href="{{ url_for('web.index') }}" class="btn btn-outlined">
                 <span class="material-icons">arrow_back</span>
                 New Search
             </a>
@@ -100,11 +100,12 @@
     </div>
 </div>
 
+
 {% if duplicates %}
 <!-- Results Summary Metrics -->
-        {% set high_confidence = duplicates | selectattr("similarity_score", "gt", 70) | list %}
-        {% set medium_confidence = duplicates | selectattr("similarity_score", "gt", 40) | selectattr("similarity_score", "le", 70) | list %}
-        {% set low_confidence = duplicates | selectattr("similarity_score", "le", 40) | list %}
+        {% set high_confidence = duplicates | selectattr("similarity_score", "defined") | selectattr("similarity_score", "gt", 70) | list %}
+        {% set medium_confidence = duplicates | selectattr("similarity_score", "defined") | selectattr("similarity_score", "gt", 40) | selectattr("similarity_score", "le", 70) | list %}
+        {% set low_confidence = duplicates | selectattr("similarity_score", "defined") | selectattr("similarity_score", "le", 40) | list %}
         
 <div class="metrics-grid mb-3">
     <div class="metric-card clickable-metric" data-filter="all" onclick="filterDuplicates('all')">
@@ -180,140 +181,23 @@
     </div>
 </div>
                                 
-<!-- Demo Mode Information Panel -->
-{% if demo_mode and demo_info %}
-<div class="card mb-3">
-    <div class="card-header">
-        <h2 class="card-title">
-            <span class="material-icons" style="margin-right: 8px;">science</span>
-            Demo Mode: Search Process Analysis
-        </h2>
-        <p class="card-subtitle">Detailed breakdown of the duplicate detection process</p>
-    </div>
-    <div class="card-content">
-        <!-- Search Process Breakdown -->
-        <div class="expandable-card">
-            <div class="expandable-header" onclick="toggleExpansion('search-process')">
-                <h3 class="expandable-title">
-                    <span class="material-icons" style="margin-right: 8px;">timeline</span>
-                    Search Process Breakdown
-                </h3>
-                <span class="material-icons expandable-icon">expand_more</span>
-                                </div>
-            <div id="search-process" class="expandable-content">
-                <div style="display: flex; flex-direction: column; gap: 16px;">
-                    {% for step in demo_info.steps %}
-                    <div style="display: flex; align-items: flex-start; gap: 16px; padding: 16px; background: var(--gray-50); border-radius: 8px;">
-                        <div style="width: 32px; height: 32px; background: var(--primary-500); color: var(--white); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex-shrink: 0;">
-                            {{ step.step }}
-                            </div>
-                        <div style="flex: 1;">
-                            <h4 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 600;">{{ step.description }}</h4>
-                            <p style="margin: 0 0 8px 0; color: var(--on-surface-variant); font-size: 14px;">{{ step.details }}</p>
-                            <p style="margin: 0; color: var(--success-600); font-size: 14px; font-weight: 500;">{{ step.result }}</p>
-                        </div>
-                        <div style="font-size: 12px; color: var(--on-surface-variant); font-family: var(--font-family-mono);">
-                            {{ step.time }}
-                        </div>
-                    </div>
-                    {% endfor %}
-                            </div>
-                                    </div>
-                                </div>
-                                
-        <!-- Search Configuration -->
-        <div class="expandable-card">
-            <div class="expandable-header" onclick="toggleExpansion('search-config')">
-                <h3 class="expandable-title">
-                    <span class="material-icons" style="margin-right: 8px;">settings</span>
-                    Search Configuration
-                </h3>
-                <span class="material-icons expandable-icon">expand_more</span>
-            </div>
-            <div id="search-config" class="expandable-content">
-                <div class="grid-4">
-                    <div class="metric-card" style="padding: 16px;">
-                        <div class="metric-content">
-                            <div class="metric-label">Name Fuzzy Edits</div>
-                            <div class="metric-value">{{ demo_info.fuzzy_settings.first_name_max_edits | default(2) }}</div>
-                        </div>
-                    </div>
-                    <div class="metric-card" style="padding: 16px;">
-                        <div class="metric-content">
-                            <div class="metric-label">Email Fuzzy Edits</div>
-                            <div class="metric-value">{{ demo_info.fuzzy_settings.email_max_edits | default(1) }}</div>
-                                    </div>
-                                </div>
-                    <div class="metric-card" style="padding: 16px;">
-                        <div class="metric-content">
-                            <div class="metric-label">Email Boost</div>
-                            <div class="metric-value">{{ demo_info.boost_weights.email | default(3) }}x</div>
-                                    </div>
-                                </div>
-                    <div class="metric-card" style="padding: 16px;">
-                        <div class="metric-content">
-                            <div class="metric-label">Name Boost</div>
-                            <div class="metric-value">{{ demo_info.boost_weights.first_name | default(2) }}x</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-                                
-        <!-- Performance Metrics -->
-        {% if performance_metrics %}
-        <div class="expandable-card">
-            <div class="expandable-header" onclick="toggleExpansion('performance-metrics')">
-                <h3 class="expandable-title">
-                    <span class="material-icons" style="margin-right: 8px;">speed</span>
-                    Performance Metrics
-                </h3>
-                <span class="material-icons expandable-icon">expand_more</span>
-            </div>
-            <div id="performance-metrics" class="expandable-content">
-                <div class="grid-3">
-                    <div class="metric-card" style="padding: 16px;">
-                        <div class="metric-content">
-                            <div class="metric-label">Search Time</div>
-                            <div class="metric-value">{{ performance_metrics.search_time | default(0) }}ms</div>
-                        </div>
-                    </div>
-                    <div class="metric-card" style="padding: 16px;">
-                        <div class="metric-content">
-                            <div class="metric-label">Records Scanned</div>
-                            <div class="metric-value">{{ performance_metrics.total_candidates | default(0) | string }}</div>
-                        </div>
-                    </div>
-                    <div class="metric-card" style="padding: 16px;">
-                        <div class="metric-content">
-                            <div class="metric-label">Duplicates Found</div>
-                            <div class="metric-value">{{ performance_metrics.duplicates_found | default(0) }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-    </div>
-</div>
-{% endif %}
 
 <!-- Duplicate Results -->
 <div id="duplicates-container">
     {% for duplicate in duplicates %}
-    <div class="card mb-3 duplicate-item" data-confidence="{{ 'high' if duplicate.similarity_score > 70 else ('medium' if duplicate.similarity_score > 40 else 'low') }}" data-duplicate-id="{{ duplicate._id }}">
+    <div class="card mb-3 duplicate-item" data-confidence="{{ 'high' if duplicate.get('similarity_score', 0) > 70 else ('medium' if duplicate.get('similarity_score', 0) > 40 else 'low') }}" data-duplicate-id="{{ duplicate.get('_id', '') }}">
         <div class="card-header">
             <div class="card-header-content">
                 <div class="card-header-main">
                     <h3 class="card-title">
                         <span class="material-icons">person</span>
-                        {{ duplicate.first_name or 'Unknown' }} {{ duplicate.last_name or 'Unknown' }}
+                        {{ duplicate.get('first_name', 'Unknown') }} {{ duplicate.get('last_name', 'Unknown') }}
                     </h3>
-                    <div class="confidence-badge {{ 'high' if duplicate.similarity_score > 70 else ('medium' if duplicate.similarity_score > 40 else 'low') }}">
-                        {{ duplicate.similarity_score }}% Match
-                        {% if duplicate.similarity_score > 70 %}
+                    <div class="confidence-badge {{ 'high' if duplicate.get('similarity_score', 0) > 70 else ('medium' if duplicate.get('similarity_score', 0) > 40 else 'low') }}">
+                        {{ duplicate.get('similarity_score', 0) }}% Match
+                        {% if duplicate.get('similarity_score', 0) > 70 %}
                         • High Confidence
-                        {% elif duplicate.similarity_score > 40 %}
+                        {% elif duplicate.get('similarity_score', 0) > 40 %}
                         • Possible Match
                         {% else %}
                         • Worth Reviewing
@@ -321,7 +205,7 @@
                     </div>
                 </div>
                 <div class="card-header-id">
-                    ID: {{ duplicate._id }}
+                    ID: {{ duplicate.get('_id', '') }}
                 </div>
             </div>
         </div>
@@ -356,31 +240,31 @@
                 <div class="comparison-section">
                     <h4 class="comparison-title" style="color: var(--success-700);">
                         <span class="material-icons">person</span>
-                        Found Record
+                        Potential Duplicate Record
                     </h4>
                     <div class="comparison-fields">
                         <div class="comparison-field">
                             <span class="comparison-field-label">First Name:</span>
-                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.first_name and duplicate.first_name and customer_data.first_name.lower() == duplicate.first_name.lower() else ('field-highlight-partial' if customer_data.first_name and duplicate.first_name else 'field-highlight-different') }}">{{ duplicate.first_name or 'Not provided' }}</span>
+                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.first_name and duplicate.get('first_name') and customer_data.first_name.lower() == duplicate.get('first_name', '').lower() else ('field-highlight-partial' if customer_data.first_name and duplicate.get('first_name') else 'field-highlight-different') }}">{{ duplicate.get('first_name') or 'Not provided' }}</span>
                         </div>
                         <div class="comparison-field">
                             <span class="comparison-field-label">Last Name:</span>
-                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.last_name and duplicate.last_name and customer_data.last_name.lower() == duplicate.last_name.lower() else ('field-highlight-partial' if customer_data.last_name and duplicate.last_name else 'field-highlight-different') }}">{{ duplicate.last_name or 'Not provided' }}</span>
+                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.last_name and duplicate.get('last_name') and customer_data.last_name.lower() == duplicate.get('last_name', '').lower() else ('field-highlight-partial' if customer_data.last_name and duplicate.get('last_name') else 'field-highlight-different') }}">{{ duplicate.get('last_name') or 'Not provided' }}</span>
                         </div>
                         <div class="comparison-field">
                             <span class="comparison-field-label">Email:</span>
-                            <span class="comparison-field-value text-truncate {{ 'field-highlight-exact' if customer_data.email and duplicate.email and customer_data.email.lower() == duplicate.email.lower() else ('field-highlight-partial' if customer_data.email and duplicate.email else 'field-highlight-different') }}" title="{{ duplicate.email or 'Not provided' }}">{{ duplicate.email or 'Not provided' }}</span>
+                            <span class="comparison-field-value text-truncate {{ 'field-highlight-exact' if customer_data.email and duplicate.get('email') and customer_data.email.lower() == duplicate.get('email', '').lower() else ('field-highlight-partial' if customer_data.email and duplicate.get('email') else 'field-highlight-different') }}" title="{{ duplicate.get('email') or 'Not provided' }}">{{ duplicate.get('email') or 'Not provided' }}</span>
                         </div>
                         <div class="comparison-field">
                             <span class="comparison-field-label">Phone:</span>
-                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.phone and duplicate.phone and customer_data.phone == duplicate.phone else ('field-highlight-partial' if customer_data.phone and duplicate.phone else 'field-highlight-different') }}">{{ duplicate.phone or 'Not provided' }}</span>
+                            <span class="comparison-field-value {{ 'field-highlight-exact' if customer_data.phone and duplicate.get('phone') and customer_data.phone == duplicate.get('phone') else ('field-highlight-partial' if customer_data.phone and duplicate.get('phone') else 'field-highlight-different') }}">{{ duplicate.get('phone') or 'Not provided' }}</span>
                         </div>
                     </div>
                 </div>
             </div>
                     
             <!-- Demo Mode Scoring Breakdown -->
-            {% if demo_mode and duplicate.demo_breakdown %}
+            {% if demo_mode and duplicate.get('demo_breakdown') %}
             <div class="expandable-card" style="margin-top: 24px;">
                 <div class="expandable-header" onclick="toggleExpansion('scoring-{{ loop.index }}')">
                     <h4 class="expandable-title">
@@ -391,15 +275,15 @@
                 </div>
                 <div id="scoring-{{ loop.index }}" class="expandable-content">
                     <div class="grid-2">
-                        {% for field, score in duplicate.demo_breakdown.items() %}
+                        {% for field, score in duplicate.get('demo_breakdown', {}).items() %}
                         <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--gray-50); border-radius: 8px;">
                             <div style="min-width: 80px;">
                                 <div style="font-weight: 600; color: var(--on-surface);">{{ field.replace('_', ' ').title() }}</div>
-                                <div style="font-size: 12px; color: var(--on-surface-variant);">{{ score.max_score }} points max</div>
+                                <div style="font-size: 12px; color: var(--on-surface-variant);">{{ score.get('max_score', 0) }} points max</div>
                             </div>
                             <div style="flex: 1; display: flex; align-items: center; gap: 8px;">
                                 <div style="flex: 1; background: var(--gray-200); height: 8px; border-radius: 4px; overflow: hidden;">
-                                    <div style="width: {{ (score.score / score.max_score * 100) if score.max_score > 0 else 0 }}%; height: 100%; background: {{ 'var(--success-500)' if score.score == score.max_score else ('var(--warning-500)' if score.score > score.max_score * 0.5 else 'var(--error-500)') }};"></div>
+                                    <div style="width: {{ (score.get('score', 0) / score.get('max_score', 1) * 100) if score.get('max_score', 0) > 0 else 0 }}%; height: 100%; background: {{ 'var(--success-500)' if score.get('score', 0) == score.get('max_score', 0) else ('var(--warning-500)' if score.get('score', 0) > score.get('max_score', 0) * 0.5 else 'var(--error-500)') }};"></div>
                                 </div>
                                 <div style="font-weight: 600; color: var(--on-surface); min-width: 60px; text-align: right;">
                                     {{ score.score }}/{{ score.max_score }}
@@ -415,12 +299,12 @@
                 
         <!-- Actions -->
         <div class="card-actions">
-            {% if customer_data._id %}
-            <a href="{{ url_for('update_customer', consumer_id=duplicate._id) }}" class="btn btn-outlined">
+            {% if customer_data._id and duplicate.get('_id') %}
+            <a href="{{ url_for('web.update_customer', consumer_id=duplicate.get('_id')) }}" class="btn btn-outlined">
                 <span class="material-icons">edit</span>
                 Update Record
             </a>
-            <button class="btn btn-success" onclick="mergeRecords('{{ customer_data._id }}', '{{ duplicate._id }}')">
+            <button class="btn btn-success" onclick="mergeRecords('{{ customer_data._id }}', '{{ duplicate.get('_id') }}')">>
                 <span class="material-icons">merge</span>
                 Merge Records
                     </button>
@@ -429,7 +313,9 @@
                 <span class="material-icons">person_add</span>
                 Use This Record
                     </button>
-            <a href="{{ url_for('search_consumer_by_id', consumer_id=duplicate._id) }}" class="btn btn-contained">
+            {% endif %}
+            {% if duplicate.get('_id') %}
+            <a href="{{ url_for('web.search_consumer_by_id', consumer_id=duplicate.get('_id')) }}" class="btn btn-contained">
                 <span class="material-icons">visibility</span>
                 View Full Profile
             </a>
@@ -441,19 +327,43 @@
 
 {% else %}
 <!-- No Duplicates Found -->
-<div class="card">
+<div class="card mb-3">
     <div class="card-content" style="text-align: center; padding: 48px 24px;">
-        <div class="metric-icon success" style="margin: 0 auto 24px auto; width: 64px; height: 64px;">
-            <span class="material-icons" style="font-size: 32px;">verified</span>
-                </div>
-        <h2 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: var(--on-surface);">No Duplicates Found</h2>
-        <p style="margin: 0 0 32px 0; color: var(--on-surface-variant); font-size: 16px; line-height: 1.5; max-width: 400px; margin-left: auto; margin-right: auto;">
-            Great! No potential duplicate records were found for this customer. You can proceed with confidence.
+        <div style="margin-bottom: 24px;">
+            <span class="material-icons" style="font-size: 64px; color: var(--success-500);">
+                verified_user
+            </span>
+        </div>
+        <h3 style="margin: 0 0 16px 0; color: var(--success-700);">
+            No Duplicates Found
+        </h3>
+        <p style="margin: 0 0 32px 0; color: var(--on-surface-variant); font-size: 16px;">
+            Great news! This customer record appears to be unique in the system. No potential duplicates were detected based on the current similarity thresholds.
         </p>
+        
+        {% if customer_data._id %}
+        <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+            <a href="{{ url_for('web.browse_consumers') }}" class="btn btn-outlined">
+                <span class="material-icons">arrow_back</span>
+                Back to Browse
+            </a>
+            <a href="{{ url_for('web.update_customer', consumer_id=customer_data._id) }}" class="btn btn-contained">
+                <span class="material-icons">edit</span>
+                Edit Customer
+            </a>
+        </div>
+        {% endif %}
+        
+        <div style="margin-top: 24px; padding: 16px; background: var(--info-50); border-radius: 8px;">
+            <p style="margin: 0; font-size: 14px; color: var(--info-700);">
+                <span class="material-icons" style="vertical-align: middle; margin-right: 8px; font-size: 18px;">info</span>
+                You can adjust similarity thresholds in Settings if you need to detect more subtle matches.
+            </p>
+        </div>
         
         {% if not customer_data._id %}
         <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
-            <form method="POST" action="{{ url_for('add_customer') }}" style="display: inline-block;">
+            <form method="POST" action="{{ url_for('web.add_customer') }}" style="display: inline-block;">
                 {% for field, value in customer_data.items() %}
                     {% if field != '_id' and value %}
                     <input type="hidden" name="{{ field }}" value="{{ value }}">
@@ -464,17 +374,250 @@
                     Add as New Customer
                 </button>
             </form>
-            <a href="{{ url_for('index') }}" class="btn btn-outlined">
+            <a href="{{ url_for('web.index') }}" class="btn btn-outlined">
                 <span class="material-icons">search</span>
                 New Search
             </a>
         </div>
         {% endif %}
+        </div>
     </div>
-</div>
 {% endif %}
 
+<!-- Atlas Search Query Preview & Execute (Same pattern as customer lookup) -->
+{% from 'macros/atlas_search_query_preview.html' import atlas_search_query_preview %}
+{{ atlas_search_query_preview(
+    demo_mode=demo_mode,
+    title="Atlas Search Query Preview",
+    subtitle="Live preview of the Atlas Search query that was executed to find duplicates",
+    execute_button_text="Execute Query",
+    execute_function_name="executeAtlasSearchQuery",
+    button_id="execute-atlas-query-btn-results",
+    query_preview_id="query-preview-results",
+    collapsible=true,
+    initially_collapsed=false
+) }}
+
+<!-- Atlas Search Analysis Container (initially hidden, populated by JS) -->
+<div id="atlas-search-analysis-container-results" style="display: none;">
+    {% from 'macros/atlas_search_analysis.html' import atlas_search_analysis %}
+    {{ atlas_search_analysis(
+        search_pipeline=None,
+        execution_stats=None,
+        search_metadata=None,
+        explain_plan=None,
+        demo_mode=true,
+        subtitle="View the executed query results and performance statistics from your duplicate detection search",
+        left_pane_title="Query Results",
+        query_results=None,
+        collapsible=true,
+        initially_collapsed=false,
+        analysis_id="atlas-search-analysis-results"
+    ) }}
+</div>
+
 <script>
+// Atlas Search Query Preview Integration for Results Page
+function updateQueryPreview() {
+    // Get the customer data from the page to build the search form data
+    const customerData = {{ customer_data | tojson | safe }};
+    
+    // Build formData object for the macro
+    const formData = {
+        firstName: customerData.first_name || '',
+        lastName: customerData.last_name || '',
+        email: customerData.email || '',
+        phone: customerData.phone || '',
+        address: customerData.address || ''
+    };
+    
+    if (typeof updateAtlasQueryPreviewMacro === 'function') {
+        updateAtlasQueryPreviewMacro('query-preview-results', formData);
+    }
+    
+    // Enable the execute button since we have valid customer data
+    const executeButton = document.getElementById('execute-atlas-query-btn-results');
+    if (executeButton) {
+        executeButton.disabled = false;
+        executeButton.style.background = 'var(--success-500)';
+        executeButton.style.cursor = 'pointer';
+    }
+}
+
+// Initialize the query preview when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    // Wait a bit for the macro to be fully loaded
+    setTimeout(updateQueryPreview, 100);
+});
+
+function executeAtlasSearchQuery() {
+    console.log('🔍 Execute Atlas Search Query clicked');
+    
+    // Disable button during execution to prevent double-clicks
+    const executeButton = document.getElementById('execute-atlas-query-btn-results');
+    if (executeButton) {
+        executeButton.disabled = true;
+        executeButton.textContent = 'Executing...';
+    }
+    
+    // Get customer data to build the Atlas Search pipeline
+    const customerData = {{ customer_data | tojson | safe }};
+    console.log('Customer data:', customerData);
+    
+    // Build the search pipeline based on available customer fields
+    const should_conditions = [];
+    
+    if (customerData.first_name) {
+        should_conditions.push({
+            "text": {
+                "query": customerData.first_name,
+                "path": "FirstName",
+                "fuzzy": {"maxEdits": 2},
+                "score": {"boost": {"value": 3}}
+            }
+        });
+    }
+    
+    if (customerData.last_name) {
+        should_conditions.push({
+            "text": {
+                "query": customerData.last_name,
+                "path": "LastName",
+                "fuzzy": {"maxEdits": 2},
+                "score": {"boost": {"value": 3}}
+            }
+        });
+    }
+    
+    if (customerData.email) {
+        should_conditions.push({
+            "text": {
+                "query": customerData.email,
+                "path": "Email",
+                "fuzzy": {"maxEdits": 1},
+                "score": {"boost": {"value": 5}}
+            }
+        });
+    }
+    
+    if (customerData.phone) {
+        should_conditions.push({
+            "text": {
+                "query": customerData.phone,
+                "path": "Phone",
+                "fuzzy": {"maxEdits": 1},
+                "score": {"boost": {"value": 2}}
+            }
+        });
+    }
+    
+    if (should_conditions.length === 0) {
+        alert('No search criteria available to execute query');
+        return;
+    }
+    
+    const pipeline = [
+        {
+            "$search": {
+                "compound": {
+                    "should": should_conditions,
+                    "minimumShouldMatch": 1
+                }
+            }
+        },
+        {
+            "$addFields": {
+                "search_score": {"$meta": "searchScore"}
+            }
+        },
+        {
+            "$match": {
+                "search_score": {"$gte": 0.0}
+            }
+        },
+        {"$limit": 10},
+        {"$sort": {"search_score": -1}}
+    ];
+    
+    // Execute the query and populate the analysis container
+    fetch('/api/execute-query', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            type: 'aggregate',
+            pipeline: pipeline,
+            limit: 10
+        })
+    })
+    .then(response => {
+        console.log('Response status:', response.status);
+        return response.json();
+    })
+    .then(data => {
+        console.log('Response data:', data);
+        
+        if (data.success) {
+            console.log('✅ Query successful, results:', data.results.length, 'items');
+            
+            // Populate the analysis container with actual data
+            const container = document.getElementById('atlas-search-analysis-container-results');
+            console.log('Analysis container found:', !!container);
+            
+            if (container) {
+                // Make container visible
+                container.style.display = 'block';
+                container.style.visibility = 'visible';
+                
+                // Also make sure the content is visible
+                const content = document.getElementById('atlas-search-analysis-results-content');
+                if (content) {
+                    content.style.display = 'block';
+                }
+                
+                // REMOVE any old content that might be overriding the macro
+                console.log('🧹 Clearing any old content from container');
+                
+                // Update the macro with the actual results
+                if (typeof updateAtlasAnalysisMacro === 'function') {
+                    console.log('Calling updateAtlasAnalysisMacro...');
+                    updateAtlasAnalysisMacro('atlas-search-analysis-results', {
+                        results: data.results,
+                        metadata: data.metadata,
+                        pipeline: pipeline
+                    });
+                } else {
+                    console.error('updateAtlasAnalysisMacro function not found');
+                    
+                    // Fallback: Don't create our own display, let the macro handle it
+                    console.log('❌ Macro function missing - macro should handle display');
+                }
+            }
+        } else {
+            console.error('Query failed:', data.error);
+            alert('Query execution failed: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        console.error('Error executing query:', error);
+        alert('Failed to execute query: ' + error.message);
+    })
+    .finally(() => {
+        // Re-enable button after request completes (success or failure)
+        const executeButton = document.getElementById('execute-atlas-query-btn-results');
+        if (executeButton) {
+            executeButton.disabled = false;
+            executeButton.innerHTML = '<span class="material-icons">play_arrow</span> Execute Query';
+        }
+    });
+}
+
+// Initialize query preview on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateQueryPreview();
+});
+
 // Filter functionality
 let currentFilter = 'all';
 
@@ -637,7 +780,7 @@ function showMergeDialog(original, duplicate) {
                     </h3>
                     <div class="merge-record-card" style="background: var(--warning-50); padding: 16px; border-radius: 8px;">
                         <div style="font-family: var(--font-family-mono); font-size: 12px; color: var(--on-surface-variant); margin-bottom: 12px;">
-                            ID: ${duplicate._id}
+                            ID: ${duplicate._id || 'Unknown'}
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 12px;">
                             <div><strong>Name:</strong> ${duplicate.first_name || 'N/A'} ${duplicate.last_name || 'N/A'}</div>
@@ -664,7 +807,7 @@ function showMergeDialog(original, duplicate) {
                     <span class="material-icons">close</span>
                     Cancel
                 </button>
-                <button onclick="performMerge('${original._id}', '${duplicate._id}')" class="btn btn-contained" style="background: var(--success-500);">
+                <button onclick="performMerge('${original._id || ''}', '${duplicate._id || ''}')" class="btn btn-contained" style="background: var(--success-500);">
                     <span class="material-icons">merge</span>
                     Merge Records
                 </button>
@@ -754,7 +897,7 @@ function performMerge(originalId, duplicateId) {
     };
     
     // Send merge request
-    fetch('/merge_records', {
+    fetch('/api/merge-records', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -783,7 +926,7 @@ function useAsNewCustomer(customerData) {
     // Fill a form with the customer data and redirect to add customer page
     const form = document.createElement('form');
     form.method = 'POST';
-    form.action = '{{ url_for("add_customer") }}';
+    form.action = '{{ url_for("web.add_customer") }}';
     
     Object.keys(customerData).forEach(key => {
         if (key !== '_id' && customerData[key]) {
@@ -862,5 +1005,6 @@ document.addEventListener('DOMContentLoaded', function() {
     border-color: var(--primary-500) !important;
 }
 </style>
+
 
 {% endblock %}

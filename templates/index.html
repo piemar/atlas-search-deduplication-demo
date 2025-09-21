@@ -194,7 +194,7 @@
         <p class="card-subtitle">Enter customer information to search for duplicates</p>
     </div>
     <div class="card-content">
-        <form method="POST" action="{{ url_for('search_customers') }}" id="customer-search-form">
+        <form method="POST" action="{{ url_for('web.search_customers') }}" id="customer-search-form">
             <div class="grid-2">
                 <div class="form-field">
                     <label class="form-label" for="first_name">
@@ -253,96 +253,39 @@
         </div>
 </div>
 
-<!-- Demo Mode Query Preview -->
-{% if demo_mode %}
-<div class="card mt-3">
-    <div class="card-header collapsible-header" onclick="toggleAtlasSearchCard()" style="cursor: pointer;">
-        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-            <div>
-                <h2 class="card-title">
-                    <span class="material-icons" style="margin-right: 8px;">code</span>
-                    Atlas Search Query Preview
-                </h2>
-                <p class="card-subtitle">Live preview of the Atlas Search query that will be executed</p>
-            </div>
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <button onclick="event.stopPropagation(); executeAtlasSearchQuery()" class="btn btn-contained" style="background: var(--success-500);" id="execute-atlas-query-btn" disabled>
-                    <span class="material-icons">play_arrow</span>
-                    Execute Query
-                </button>
-                <span class="material-icons expand-collapse-icon expanded" id="atlas-search-card-icon" style="transition: transform 0.3s ease; color: var(--on-surface-variant); font-size: 24px;">expand_less</span>
-            </div>
-        </div>
-    </div>
-    <div class="collapsible-content expanded" id="atlas-search-card-content" style="display: block;">
-        <div class="card-content">
-            <div class="alert-info" style="margin-bottom: 16px;">
-                <span class="material-icons">info</span>
-                This shows the MongoDB Atlas Search query that will be executed when you search for customers.
-            </div>
-            
-            <div style="background: var(--gray-900); color: var(--white); padding: 16px; border-radius: 8px; font-family: var(--font-family-mono); font-size: 14px; overflow-x: auto;">
-                <div style="color: var(--gray-400); margin-bottom: 8px;">// MongoDB Atlas Search Pipeline</div>
-                <div id="query-preview">
-                    <div style="color: var(--primary-300);">db.customers.aggregate([</div>
-                    <div style="margin-left: 16px; color: var(--gray-300);">
-                        {<br>
-                        &nbsp;&nbsp;<span style="color: var(--success-300);">"$search"</span>: {<br>
-                        &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--warning-300);">"compound"</span>: {<br>
-                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--error-300);">"should"</span>: [<br>
-                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--gray-500);">// Dynamic queries will appear here as you type</span><br>
-                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]<br>
-                        &nbsp;&nbsp;&nbsp;&nbsp;}<br>
-                        &nbsp;&nbsp;}<br>
-                        }
-                    </div>
-                    <div style="color: var(--primary-300);">])</div>
-                </div>
-            </div>
-            
-            <div style="margin-top: 16px; font-size: 14px; color: var(--on-surface-variant);">
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                    <span class="material-icons" style="font-size: 16px; color: var(--success-500);">tune</span>
-                    <strong>Fuzzy Matching:</strong> Handles typos with up to 2 character differences
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                    <span class="material-icons" style="font-size: 16px; color: var(--primary-500);">trending_up</span>
-                    <strong>Boost Scoring:</strong> Email and phone matches get higher relevance scores
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span class="material-icons" style="font-size: 16px; color: var(--warning-500);">speed</span>
-                    <strong>Performance:</strong> Atlas Search index enables sub-second queries on millions of records
-                </div>
-            </div>
-            
-            <!-- Atlas Search Query Results Section -->
-            <div id="atlas-search-results" style="display: none; margin-top: 24px; border-top: 1px solid var(--gray-200); padding-top: 24px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <h3 style="margin: 0; font-size: 16px; font-weight: 600; color: var(--on-surface);">
-                        Atlas Search Results
-                    </h3>
-                    <div style="display: flex; gap: 8px;">
-                        <button onclick="copyAtlasSearchResults()" class="btn btn-text">
-                            <span class="material-icons">content_copy</span>
-                            Copy JSON
-                        </button>
-                        <button onclick="downloadAtlasSearchResults()" class="btn btn-text">
-                            <span class="material-icons">download</span>
-                            Download
-                        </button>
-                    </div>
-                </div>
-                <div style="background: var(--gray-900); color: var(--gray-100); padding: 20px; border-radius: 8px; font-family: var(--font-family-mono); font-size: 14px; overflow-x: auto; max-height: 400px; overflow-y: auto;">
-                    <pre id="atlas-search-results-json"></pre>
-                </div>
-                <div id="atlas-search-results-metadata" style="margin-top: 12px; padding: 12px; background: var(--success-50); border-radius: 6px; color: var(--success-700);">
-                    <!-- Metadata will be populated by JavaScript -->
-                </div>
-            </div>
-        </div>
-     </div>
+<!-- Atlas Search Query Preview & Execute -->
+{% from 'macros/atlas_search_query_preview.html' import atlas_search_query_preview %}
+{{ atlas_search_query_preview(
+    demo_mode=demo_mode,
+    title="Atlas Search Query Preview",
+    subtitle="Live preview of the Atlas Search query that will be executed",
+    execute_button_text="Execute Query",
+    execute_function_name="executeAtlasSearchQuery",
+    button_id="execute-atlas-query-btn",
+    query_preview_id="query-preview",
+    collapsible=true,
+    initially_collapsed=false
+) }}
+
+<!-- Atlas Search Analysis (Demo Mode Only) -->
+{% from 'macros/atlas_search_analysis.html' import atlas_search_analysis %}
+<div id="atlas-search-analysis-container" style="display: none;">
+    {{ atlas_search_analysis(
+        search_pipeline=None,
+        execution_stats=None,
+        search_metadata=None,
+        explain_plan=None,
+        demo_mode=demo_mode,
+        subtitle="View the executed query results and performance statistics from your search",
+        left_pane_title="Query Results",
+        query_results=None,
+        collapsible=true,
+        initially_collapsed=false,
+        analysis_id="atlas-search-analysis-index"
+    ) }}
 </div>
-{% endif %}
+
+<!-- Styles now provided by atlas_search_analysis macro -->
 
 <script>
 // Store template data for easy access
@@ -375,12 +318,16 @@ function fillTemplate(templateIndex) {
         document.getElementById('phone').value = template.phone || '';
         document.getElementById('address').value = template.address || '';
         
-        // Update query preview if demo mode is on
-        updateQueryPreview();
+        // Update query preview if available
+        if (typeof updateQueryPreview === 'function') {
+            updateQueryPreview();
+        }
         
         // Update Atlas Search button state for demo mode
         {% if demo_mode %}
-        updateAtlasSearchButton();
+        if (typeof updateAtlasSearchButton === 'function') {
+            updateAtlasSearchButton();
+        }
         {% endif %}
         
         // Smooth scroll to search form
@@ -398,60 +345,27 @@ function fillTemplate(templateIndex) {
     }
 }
 
+{% if demo_mode %}
 function updateQueryPreview() {
-    {% if demo_mode %}
-    const firstName = document.getElementById('first_name').value.trim();
-    const lastName = document.getElementById('last_name').value.trim();
-    const email = document.getElementById('email').value.trim();
-    const phone = document.getElementById('phone').value.trim();
-    const address = document.getElementById('address').value.trim();
+    // Use the macro's enhanced update function
+    const formData = {
+        firstName: document.getElementById('first_name').value.trim(),
+        lastName: document.getElementById('last_name').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        address: document.getElementById('address').value.trim()
+    };
     
-    const preview = document.getElementById('query-preview');
-    if (!preview) return;
-    
-    let queries = [];
-    
-    if (firstName) {
-        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${firstName}", <span style="color: var(--warning-300);">"path"</span>: "FirstName", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
+    // Call the macro's update function with proper parameters
+    if (typeof updateAtlasQueryPreviewMacro === 'function') {
+        updateAtlasQueryPreviewMacro('query-preview', formData);
     }
-    
-    if (lastName) {
-        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${lastName}", <span style="color: var(--warning-300);">"path"</span>: "LastName", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
-    }
-    
-    if (email) {
-        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${email}", <span style="color: var(--warning-300);">"path"</span>: "Email", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 3 } } } }`);
-    }
-    
-    if (phone) {
-        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${phone}", <span style="color: var(--warning-300);">"path"</span>: "Phone", <span style="color: var(--warning-300);">"score"</span>: { <span style="color: var(--error-300);">"boost"</span>: { <span style="color: var(--error-300);">"value"</span>: 2 } } } }`);
-    }
-    
-    if (address) {
-        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{ <span style="color: var(--success-300);">"text"</span>: { <span style="color: var(--warning-300);">"query"</span>: "${address}", <span style="color: var(--warning-300);">"path"</span>: "FormattedPostalAddressDescription", <span style="color: var(--warning-300);">"fuzzy"</span>: { <span style="color: var(--error-300);">"maxEdits"</span>: 2 } } }`);
-    }
-    
-    if (queries.length === 0) {
-        queries.push(`&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--gray-500);">// Enter customer information to see the query</span>`);
-    }
-    
-    preview.innerHTML = `
-        <div style="color: var(--primary-300);">db.customers.aggregate([</div>
-        <div style="margin-left: 16px; color: var(--gray-300);">
-            {<br>
-            &nbsp;&nbsp;<span style="color: var(--success-300);">"$search"</span>: {<br>
-            &nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--warning-300);">"compound"</span>: {<br>
-            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color: var(--error-300);">"should"</span>: [<br>
-            ${queries.join(',<br>')}<br>
-            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]<br>
-            &nbsp;&nbsp;&nbsp;&nbsp;}<br>
-            &nbsp;&nbsp;}<br>
-            }
-        </div>
-        <div style="color: var(--primary-300);">])</div>
-    `;
-    {% endif %}
 }
+{% else %}
+function updateQueryPreview() {
+    // Demo mode disabled - no-op
+}
+{% endif %}
 
 // Add event listeners when the page loads
 document.addEventListener('DOMContentLoaded', function() {
@@ -480,17 +394,133 @@ document.addEventListener('DOMContentLoaded', function() {
          const input = document.getElementById(inputId);
          if (input) {
              input.addEventListener('input', function() {
-                 updateQueryPreview();
-                 updateAtlasSearchButton();
+                 if (typeof updateQueryPreview === 'function') {
+                     updateQueryPreview();
+                 }
+                 if (typeof updateAtlasSearchButton === 'function') {
+                     updateAtlasSearchButton();
+                 }
              });
          }
      });
      
      // Initial query preview update
-     updateQueryPreview();
-     updateAtlasSearchButton();
+     if (typeof updateQueryPreview === 'function') {
+         updateQueryPreview();
+     }
+     if (typeof updateAtlasSearchButton === 'function') {
+         updateAtlasSearchButton();
+     }
      {% endif %}
+     
+     // Note: Atlas Search Analysis draggable now handled by macro
+     
+     // Atlas Search Results Split-Pane Draggable Functionality
+     let isAtlasResultsDragging = false;
+     let atlasResultsStartX = 0;
+     let atlasResultsStartWidth = 0;
+     
+     const atlasResultsDivider = document.getElementById('atlas-results-divider');
+     const atlasResultsLeftPane = document.querySelector('.atlas-results-left-pane');
+     
+     if (atlasResultsDivider && atlasResultsLeftPane) {
+         // Initialize with perfect 50/50 split (accounting for 4px divider)
+         atlasResultsLeftPane.style.flex = '1 1 calc(50% - 2px)';
+         const rightPane = document.querySelector('.atlas-results-right-pane');
+         if (rightPane) {
+             rightPane.style.flex = '1 1 calc(50% - 2px)';
+         }
+         
+         atlasResultsDivider.addEventListener('mousedown', function(e) {
+             isAtlasResultsDragging = true;
+             atlasResultsStartX = e.clientX;
+             atlasResultsStartWidth = parseInt(document.defaultView.getComputedStyle(atlasResultsLeftPane).width, 10);
+             document.documentElement.style.cursor = 'col-resize';
+             e.preventDefault();
+         });
+         
+         document.addEventListener('mousemove', function(e) {
+             if (!isAtlasResultsDragging) return;
+             
+             const dx = e.clientX - atlasResultsStartX;
+             const newWidth = atlasResultsStartWidth + dx;
+             const containerWidth = document.querySelector('.atlas-results-split-container').offsetWidth;
+             const minWidth = 250;
+             const maxWidth = containerWidth - 250;
+             
+             if (newWidth >= minWidth && newWidth <= maxWidth) {
+                 const leftPercent = (newWidth / containerWidth) * 100;
+                 const rightPercent = 100 - leftPercent;
+                 atlasResultsLeftPane.style.flex = `0 0 ${leftPercent}%`;
+                 const rightPane = document.querySelector('.atlas-results-right-pane');
+                 if (rightPane) {
+                     rightPane.style.flex = `0 0 ${rightPercent}%`;
+                 }
+             }
+         });
+         
+         document.addEventListener('mouseup', function() {
+             isAtlasResultsDragging = false;
+             document.documentElement.style.cursor = '';
+         });
+         
+         // Hover effect for divider
+         atlasResultsDivider.addEventListener('mouseenter', function() {
+             this.style.background = 'var(--primary-500)';
+         });
+         
+         atlasResultsDivider.addEventListener('mouseleave', function() {
+             if (!isAtlasResultsDragging) {
+                 this.style.background = 'var(--gray-300)';
+             }
+         });
+     }
 });
+
+// Atlas Search Analysis Split-Pane Draggable Function (reusable)
+function initializeAtlasSearchAnalysisDraggable() {
+    const atlasAnalysisContainer = document.querySelector('.atlas-demo-split-container');
+    if (atlasAnalysisContainer) {
+        const divider = atlasAnalysisContainer.querySelector('.atlas-demo-split-divider');
+        const leftPane = atlasAnalysisContainer.querySelector('.atlas-demo-left-pane');
+        const rightPane = atlasAnalysisContainer.querySelector('.atlas-demo-right-pane');
+        
+        if (divider && leftPane && rightPane) {
+            let isDragging = false;
+            let startX = 0;
+            let startWidth = 0;
+            
+            divider.addEventListener('mousedown', function(e) {
+                isDragging = true;
+                startX = e.clientX;
+                startWidth = parseInt(document.defaultView.getComputedStyle(leftPane).width, 10);
+                document.body.style.cursor = 'col-resize';
+            });
+            
+            document.addEventListener('mousemove', function(e) {
+                if (!isDragging) return;
+                
+                const dx = e.clientX - startX;
+                const newWidth = startWidth + dx;
+                const containerWidth = atlasAnalysisContainer.offsetWidth;
+                const minWidth = 200;
+                const maxWidth = containerWidth - 200;
+                
+                if (newWidth >= minWidth && newWidth <= maxWidth) {
+                    const leftPercent = (newWidth / containerWidth) * 100;
+                    const rightPercent = 100 - leftPercent;
+                    leftPane.style.flex = `0 0 ${leftPercent}%`;
+                    rightPane.style.flex = `0 0 ${rightPercent}%`;
+                }
+            });
+            
+            document.addEventListener('mouseup', function() {
+                isDragging = false;
+                document.body.style.cursor = 'auto';
+            });
+        }
+    }
+}
 
 // Atlas Search Card Toggle Function
 {% if demo_mode %}
@@ -524,15 +554,27 @@ function toggleAtlasSearchCard() {
 let currentAtlasSearchData = null;
 let atlasSearchResultsData = null;
 
-// JSON syntax highlighting function
+// Enhanced JSON syntax highlighting function to match MongoDB Atlas screenshot
 function syntaxHighlight(json) {
     json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    
     return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
         var cls = 'number';
         if (/^"/.test(match)) {
             if (/:$/.test(match)) {
-                cls = 'key';
-    } else {
+                // MongoDB keywords ($ prefixed)
+                if (match.includes('"$')) {
+                    cls = 'mongodb-keyword';
+                }
+                // MongoDB operators and field names
+                else if (/("(?:compound|should|must|filter|text|fuzzy|score|boost|path|query|maxEdits|value|concurrent|meta|searchScore|limit|sort|addFields)":)/.test(match)) {
+                    cls = 'mongodb-operator';
+                }
+                // Regular object keys
+                else {
+                    cls = 'mongodb-operator'; // Use orange color for all keys to match screenshot
+                }
+            } else {
                 cls = 'string';
             }
         } else if (/true|false/.test(match)) {
@@ -550,7 +592,8 @@ function updateAtlasSearchButton() {
         FirstName: document.getElementById('first_name').value.trim(),
         LastName: document.getElementById('last_name').value.trim(),
         Email: document.getElementById('email').value.trim(),
-        Phone: document.getElementById('phone').value.trim(),
+        NormalisedPhone: document.getElementById('phone').value.trim(),
+        NormalisedMobile: document.getElementById('phone').value.trim(), // Search same phone value in both fields
         FormattedPostalAddressDescription: document.getElementById('address').value.trim()
     };
     
@@ -596,13 +639,14 @@ function updateAtlasSearchButton() {
                         "score": {"boost": {"value": 3} }
                     }
                 });
-            } else if (field === 'Phone') {
-                // Exact match with boost for phone
+            } else if (field === 'NormalisedPhone' || field === 'NormalisedMobile') {
+                // Phone number search - both fields will be searched
                 shouldConditions.push({
                     "text": {
                         "query": value,
                         "path": field,
-                        "score": {"boost": {"value": 3} }
+                        "fuzzy": {"maxEdits": 1},
+                        "score": {"boost": {"value": 2} }
                     }
                 });
             } else if (field === 'FormattedPostalAddressDescription') {
@@ -623,9 +667,9 @@ function updateAtlasSearchButton() {
                 {
                     "$search": {
                         "compound": {
-                            "should": shouldConditions,
-                            "minimumShouldMatch": 1
-                        }
+                            "should": shouldConditions
+                        },
+                        "concurrent": true
                     }
                 },
                 {
@@ -639,9 +683,84 @@ function updateAtlasSearchButton() {
             searchCriteria: filteredCriteria
         };
         
+        // Update the JSON preview in the split pane with the actual execution pipeline
+        const jsonPreview = document.getElementById('atlas-query-preview-json');
+        if (jsonPreview) {
+            jsonPreview.textContent = JSON.stringify(currentAtlasSearchData.pipeline, null, 2);
+        }
+        
     } else {
         executeBtn.disabled = true;
         currentAtlasSearchData = null;
+        
+        // Clear the JSON preview
+        const jsonPreview = document.getElementById('atlas-query-preview-json');
+        if (jsonPreview) {
+            jsonPreview.textContent = '// Enter customer information to see the query pipeline';
+        }
+    }
+}
+
+
+function clearForm() {
+    document.getElementById('first_name').value = '';
+    document.getElementById('last_name').value = '';
+    document.getElementById('email').value = '';
+    document.getElementById('phone').value = '';
+    document.getElementById('address').value = '';
+    if (typeof updateQueryPreview === 'function') {
+        updateQueryPreview();
+    }
+    if (typeof updateAtlasSearchButton === 'function') {
+        updateAtlasSearchButton();
+    }
+}
+
+function fillTemplateFromCard(templateCard) {
+    try {
+        // Get the embedded JSON data from the template card
+        const templateDataScript = templateCard.querySelector('.template-data');
+        if (!templateDataScript) {
+            console.error('No template data found in card');
+            return;
+        }
+        
+        const templateData = JSON.parse(templateDataScript.textContent);
+        
+        // Fill the form fields
+        document.getElementById('first_name').value = templateData.first_name || '';
+        document.getElementById('last_name').value = templateData.last_name || '';
+        document.getElementById('email').value = templateData.email || '';
+        document.getElementById('phone').value = templateData.phone || '';
+        document.getElementById('address').value = templateData.address || '';
+        
+        // Update query preview and button state
+        if (typeof updateQueryPreview === 'function') {
+            updateQueryPreview();
+        }
+        if (typeof updateAtlasSearchButton === 'function') {
+            updateAtlasSearchButton();
+        }
+        
+        // Scroll to search form
+        document.getElementById('search-form-card').scrollIntoView({ 
+            behavior: 'smooth',
+            block: 'start'
+        });
+        
+        // Brief highlight effect
+        const formCard = document.getElementById('search-form-card');
+        if (formCard) {
+            formCard.style.transform = 'scale(1.02)';
+            formCard.style.transition = 'transform 0.3s ease';
+            setTimeout(() => {
+                formCard.style.transform = 'scale(1)';
+            }, 300);
+        }
+        
+    } catch (error) {
+        console.error('Error filling template:', error);
+        alert('Error loading template data. Please try again.');
     }
 }
 
@@ -657,7 +776,10 @@ function executeAtlasSearchQuery() {
     button.innerHTML = '<span class="material-icons">hourglass_empty</span> Executing...';
     button.disabled = true;
     
-    // Execute the Atlas Search aggregation pipeline
+    // Always include execution plan for analysis
+    const includeExplain = true;
+    
+    // Execute the Atlas Search aggregation pipeline with enhanced options
     fetch('/api/execute-query', {
         method: 'POST',
         headers: {
@@ -665,7 +787,8 @@ function executeAtlasSearchQuery() {
         },
         body: JSON.stringify({
             type: 'aggregate',
-            pipeline: currentAtlasSearchData.pipeline
+            pipeline: currentAtlasSearchData.pipeline,
+            include_explain: includeExplain
         })
     })
     .then(response => response.json())
@@ -678,25 +801,89 @@ function executeAtlasSearchQuery() {
             // Store results for copy/download
             atlasSearchResultsData = data.results;
             
-            // Display results
-            const resultsDiv = document.getElementById('atlas-search-results');
-            const resultsJson = document.getElementById('atlas-search-results-json');
-            const resultsMetadata = document.getElementById('atlas-search-results-metadata');
+            // Show the Atlas Search analysis container with macro-style layout
+            const analysisContainer = document.getElementById('atlas-search-analysis-container');
+            console.log('Looking for analysis container:', analysisContainer);
             
-            resultsJson.innerHTML = syntaxHighlight(JSON.stringify(data.results, null, 2));
-            resultsMetadata.innerHTML = `
-                <div style="display: flex; gap: 20px; align-items: center;">
-                    <div><strong>Execution Time:</strong> ${data.metadata.execution_time}s</div>
-                    <div><strong>Results Count:</strong> ${data.metadata.result_count}</div>
-                    <div><strong>Executed:</strong> ${data.metadata.timestamp}</div>
-                    <div><strong>Query Type:</strong> Atlas Search Aggregation</div>
-                </div>
-            `;
-            
-            resultsDiv.style.display = 'block';
-            
-            // Scroll to results
-            resultsDiv.scrollIntoView({ behavior: 'smooth' });
+            if (analysisContainer) {
+                console.log('Found analysis container, populating macro with data');
+                console.log('Raw data received:', data);
+                
+                // Update macro data by populating hidden elements that the macro's JavaScript will read
+                const executionStatsData = {
+                    execution_time_ms: data.metadata?.atlas_execution_time_ms || data.metadata?.execution_time_ms,
+                    total_docs_examined: data.metadata?.total_docs_examined || data.metadata?.docs_examined,
+                    result_count: data.count || data.metadata?.result_count || data.results?.length || 0
+                };
+                
+                console.log('Processed execution stats:', executionStatsData);
+                
+                const searchMetadata = data.search_metadata || { 
+                    concurrent_execution: true,
+                    count: { lowerBound: data.metadata?.total_docs_examined || 0 }
+                };
+                
+                const explainPlan = data.explain_plan || { 
+                    docs_examined: data.metadata?.total_docs_examined || 0,
+                    execution_time_ms: data.metadata?.atlas_execution_time_ms,
+                    note: "Atlas Search does not support traditional MongoDB explain plans",
+                    search_metadata_available: true
+                };
+
+                // Update statistics in the macro - find elements more precisely
+                const statisticsGrid = analysisContainer.querySelector('[style*="grid-template-columns: repeat(4, 1fr)"]');
+                if (statisticsGrid) {
+                    const statElements = statisticsGrid.querySelectorAll('div[style*="text-align: center"] div[style*="font-size: 16px"]');
+                    
+                    // Update Atlas Time (first element)
+                    if (statElements[0]) {
+                        statElements[0].textContent = executionStatsData.execution_time_ms ? Math.round(executionStatsData.execution_time_ms) + 'ms' : 'N/A';
+                    }
+                    
+                    // Update Docs Examined (second element)
+                    if (statElements[1]) {
+                        statElements[1].textContent = executionStatsData.total_docs_examined ? executionStatsData.total_docs_examined.toLocaleString() : 'N/A';
+                    }
+                    
+                    // Update Results (third element)
+                    if (statElements[2]) {
+                        statElements[2].textContent = executionStatsData.result_count || 'N/A';
+                    }
+                    
+                    // Concurrent (fourth element) should already show ✓
+                    console.log('Updated statistics:', {
+                        atlasTime: executionStatsData.execution_time_ms ? Math.round(executionStatsData.execution_time_ms) + 'ms' : 'N/A',
+                        docsExamined: executionStatsData.total_docs_examined ? executionStatsData.total_docs_examined.toLocaleString() : 'N/A',
+                        results: executionStatsData.result_count || 'N/A'
+                    });
+                }
+
+                // Update JSON content in macro
+                const resultsJsonEl = analysisContainer.querySelector('#results-json-macro');
+                const explainJsonEl = analysisContainer.querySelector('#explain-json-macro');
+                const metadataJsonEl = analysisContainer.querySelector('#metadata-json-macro');
+                
+                if (resultsJsonEl && data.results) {
+                    resultsJsonEl.innerHTML = syntaxHighlight(JSON.stringify(data.results, null, 2));
+                }
+                if (explainJsonEl) {
+                    explainJsonEl.innerHTML = syntaxHighlight(JSON.stringify(explainPlan, null, 2));
+                }
+                if (metadataJsonEl) {
+                    metadataJsonEl.innerHTML = syntaxHighlight(JSON.stringify(searchMetadata, null, 2));
+                }
+                
+                // Show the container
+                analysisContainer.style.display = 'block';
+                
+                console.log('Atlas Search execution completed successfully');
+            } else {
+                console.log('Analysis container not found, demo mode might be disabled');
+                // Show a simple success message when demo mode is disabled
+                alert(`Query executed successfully!\n\nResults found: ${data.results ? data.results.length : 0}\nExecution time: ${data.metadata?.atlas_execution_time_ms ? Math.round(data.metadata.atlas_execution_time_ms) + 'ms' : 'N/A'}`);
+            }
+
+            console.log('Atlas Search execution completed successfully');
         } else {
             alert('Error executing Atlas Search query: ' + (data.error || 'Unknown error'));
         }
@@ -722,11 +909,11 @@ function copyAtlasSearchResults() {
             button.style.background = 'var(--success-500)';
             button.style.color = 'white';
             
-    setTimeout(() => {
+            setTimeout(() => {
                 button.innerHTML = originalText;
                 button.style.background = '';
                 button.style.color = '';
-    }, 2000);
+            }, 2000);
         }).catch(err => {
             console.error('Could not copy Atlas Search results: ', err);
             alert('Failed to copy to clipboard');
@@ -753,35 +940,39 @@ function downloadAtlasSearchResults() {
         alert('No results to download. Execute the Atlas Search query first.');
     }
 }
+
+
 {% endif %}
 </script>
 
 <!-- JSON Syntax Highlighting Styles -->
 {% if demo_mode %}
 <style>
-/* JSON Syntax Highlighting */
-.json-string {
-    color: #22c55e; /* Green */
+/* Atlas Search Execution Plan Styles */
+.atlas-execution-panel {
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    background: white;
+    overflow: hidden;
+    height: fit-content;
 }
 
-.json-number {
-    color: #3b82f6; /* Blue */
+.atlas-pane-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px;
+    border-bottom: 1px solid var(--gray-200);
+    background: var(--gray-50);
+    font-weight: 500;
 }
 
-.json-boolean {
-    color: #f59e0b; /* Amber */
-    font-weight: bold;
+.atlas-pane-content {
+    overflow: auto;
+    padding: 0;
 }
 
-.json-null {
-    color: #ef4444; /* Red */
-    font-weight: bold;
-}
-
-.json-key {
-    color: #8b5cf6; /* Purple */
-    font-weight: 600;
-}
+/* JSON Syntax Highlighting styles now provided by atlas_search_analysis macro */
 
 /* Make the JSON display more readable */
 #atlas-search-results-json {
@@ -827,6 +1018,58 @@ function downloadAtlasSearchResults() {
     background-color: var(--gray-100);
 }
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Set up template card click handlers
+    const templateCards = document.querySelectorAll('.template-card');
+    templateCards.forEach(card => {
+        card.addEventListener('click', function() {
+            if (typeof fillTemplateFromCard === 'function') {
+                fillTemplateFromCard(this);
+            }
+        });
+        
+        // Add hover effects for better UX
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-2px)';
+            this.style.boxShadow = 'var(--elevation-4)';
+        });
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+            this.style.boxShadow = 'var(--elevation-2)';
+        });
+    });
+    
+    // Form input listeners - work regardless of demo mode for form filling
+    const formInputs = ['first_name', 'last_name', 'email', 'phone', 'address'];
+    formInputs.forEach(inputId => {
+        const input = document.getElementById(inputId);
+        if (input) {
+            input.addEventListener('input', function() {
+                if (typeof updateQueryPreview === 'function') {
+                    updateQueryPreview();
+                }
+                if (typeof updateAtlasSearchButton === 'function') {
+                    updateAtlasSearchButton();
+                }
+            });
+        }
+    });
+    
+    // Initial updates
+    if (typeof updateQueryPreview === 'function') {
+        updateQueryPreview();
+    }
+    if (typeof updateAtlasSearchButton === 'function') {
+        updateAtlasSearchButton();
+    }
+    
+    // Note: Atlas Search Analysis draggable will be initialized after query execution
+});
+
+// Atlas Search Analysis draggable functionality now handled by macro
+</script>
 {% endif %}
 
 {% endblock %}

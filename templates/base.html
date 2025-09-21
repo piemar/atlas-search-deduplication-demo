@@ -13,7 +13,7 @@
         <!-- Sidebar Navigation -->
         <nav class="sidebar" id="sidebar">
             <div class="sidebar-header">
-                <a href="{{ url_for('index') }}" class="sidebar-logo">
+                <a href="{{ url_for('web.index') }}" class="sidebar-logo">
                     <span class="material-icons">search</span>
                     Customer 360
                 </a>
@@ -22,25 +22,25 @@
             <div class="sidebar-nav">
                 <ul>
                     <li class="sidebar-nav-item">
-                        <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' else '' }}">
+                        <a href="{{ url_for('web.index') }}" class="{{ 'active' if request.endpoint == 'web.index' else '' }}">
                             <span class="material-icons">person_search</span>
                             Customer Profile Lookup
                         </a>
                     </li>
                     <li class="sidebar-nav-item">
-                        <a href="{{ url_for('customer_management') }}" class="{{ 'active' if request.endpoint == 'customer_management' else '' }}">
+                        <a href="{{ url_for('web.customer_management') }}" class="{{ 'active' if request.endpoint == 'web.customer_management' else '' }}">
                             <span class="material-icons">person_add</span>
                             Customer Management
                         </a>
                     </li>
                     <li class="sidebar-nav-item">
-                        <a href="{{ url_for('browse_consumers') }}" class="{{ 'active' if request.endpoint == 'browse_consumers' else '' }}">
-                            <span class="material-icons">content_copy</span>
+                        <a href="{{ url_for('web.browse_consumers') }}" class="{{ 'active' if request.endpoint == 'web.browse_consumers' else '' }}">
+                            <span class="material-icons">flash_on</span>
                             Duplicate Management
                         </a>
                     </li>
                     <li class="sidebar-nav-item">
-                        <a href="{{ url_for('settings') }}" class="{{ 'active' if request.endpoint == 'settings' else '' }}">
+                        <a href="{{ url_for('web.settings_simple') }}" class="{{ 'active' if request.endpoint == 'web.settings_simple' else '' }}">
                             <span class="material-icons">settings</span>
                             Settings
                         </a>
@@ -58,7 +58,7 @@
                 <div class="header-actions">
                     <!-- Demo Mode Toggle -->
                     <div class="demo-mode-toggle">
-                        <form method="POST" action="{{ url_for('toggle_demo_mode') }}" style="display: inline;">
+                        <form method="POST" action="{{ url_for('web.toggle_demo_mode') }}" style="display: inline;">
                             <div class="demo-toggle-switch {{ 'active' if session.get('settings', {}).get('demo_mode', False) else '' }}" 
                                  onclick="this.closest('form').submit()">
                                 <div class="demo-toggle-thumb"></div>
