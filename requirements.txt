@@ -12,7 +12,6 @@ gunicorn==21.2.0
 
 # Enhanced Dependencies for Refactored Version
 redis==5.0.1
-bson==0.5.10
 
 # Testing Dependencies
 pytest==7.4.3
